@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tezyoz — yozish tezligi testi</title>
-<meta name="claude:search" content="Tezyoz is a minimalist typing speed test. You type English or Uzbek words, or proverbs, against a timer or a word count and get WPM, raw speed, accuracy, consistency, a speed chart, mistyped words and a history. Monospace words, a smooth caret and several colour themes. Similar to keyboard typing trainers.">
-<meta name="description" content="Tezyoz — o'zbek va ingliz tillarida yozish tezligini o'lchaydigan minimalistik test. WPM, aniqlik, grafik va natijalar tarixi.">
+<meta name="claude:search" content="Tezyoz is a minimalist typing speed test. You type English, Uzbek (Latin or Cyrillic) or Russian words, proverbs or your own text against a timer or a word count and get WPM, accuracy, consistency, a speed chart, mistyped words and a history. Many settings: difficulty, stop on error, blind mode, caret style, fonts, sounds and colour themes. Similar to keyboard typing trainers.">
+<meta name="description" content="Tezyoz — o'zbek, ingliz va rus tillarida yozish tezligini o'lchaydigan minimalistik test. WPM, aniqlik, grafik, ko'plab sozlamalar va natijalar tarixi.">
 <meta name="theme-color" content="#ff6a1a">
 <meta property="og:title" content="Tezyoz — yozish tezligi testi">
-<meta property="og:description" content="O'zbek va ingliz tillarida yozish tezligingizni tekshiring.">
+<meta property="og:description" content="O'zbek, ingliz va rus tillarida yozish tezligingizni tekshiring.">
 <meta property="og:type" content="website">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
@@ -21,24 +21,30 @@
 <body>
 <header>
   <a class="logo" href="./" aria-label="Tezyoz bosh sahifa"><b>t</b>tezyoz</a>
-  <div class="best" id="best">Rekord: <strong>—</strong></div>
+  <div class="hr">
+    <div class="best" id="best">Rekord: <strong>—</strong></div>
+    <button type="button" class="ic sm" id="open-set" aria-haspopup="dialog">⚙ sozlamalar</button>
+  </div>
   <nav aria-label="Test sozlamalari">
     <div class="grp" id="g-extra">
       <button type="button" id="b-punc" data-k="punc" aria-pressed="false">tinish belgilari</button>
       <button type="button" id="b-num" data-k="num" aria-pressed="false">raqamlar</button>
     </div>
-    <span class="sep"></span>
+    <span class="sep" id="sep-extra"></span>
     <div class="grp" id="g-mode">
       <button type="button" id="b-time" data-mode="time">vaqt</button>
       <button type="button" id="b-words" data-mode="words">so'zlar</button>
       <button type="button" id="b-quote" data-mode="quote">maqol</button>
+      <button type="button" id="b-custom" data-mode="custom">o'z matnim</button>
     </div>
     <span class="sep" id="sep-n"></span>
     <div class="grp" id="g-n"></div>
-    <span class="sep"></span>
+    <span class="sep" id="sep-lang"></span>
     <div class="grp" id="g-lang">
       <button type="button" id="b-en" data-lang="en">English</button>
       <button type="button" id="b-uz" data-lang="uz">O'zbekcha</button>
+      <button type="button" id="b-uzc" data-lang="uzc">Ўзбекча</button>
+      <button type="button" id="b-ru" data-lang="ru">Русский</button>
     </div>
   </nav>
 </header>
@@ -51,6 +57,7 @@
       <span id="lacc"></span>
       <span id="caps" hidden>Caps Lock yoqilgan</span>
     </div>
+    <div id="bar"><i></i></div>
     <div id="box">
       <input id="in" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text" aria-label="Yozish maydoni">
       <div id="view"><div id="words" aria-hidden="true"></div></div>
@@ -62,6 +69,7 @@
   </section>
 
   <section id="res" aria-live="polite" aria-label="Natija">
+    <p id="fail" hidden></p>
     <div class="top">
       <div class="big">
         <div><div class="lbl">wpm <span id="pb">yangi rekord</span></div><strong id="r-wpm">0</strong></div>
@@ -86,6 +94,7 @@
     <div class="row">
       <button type="button" class="ic" id="again">↻ keyingi test</button>
       <button type="button" class="ic" id="repeat">⟲ shu so'zlarni takrorlash</button>
+      <button type="button" class="ic" id="practice">xato so'zlarni mashq qilish</button>
       <button type="button" class="ic" id="copy">natijani nusxalash</button>
     </div>
     <div id="hist-w">
@@ -99,12 +108,46 @@
 <footer>
   <div class="keys"><kbd>Tab</kbd> + <kbd>Enter</kbd> yoki <kbd>Esc</kbd> — qayta boshlash · <kbd>Ctrl</kbd> + <kbd>Backspace</kbd> — so'zni o'chirish</div>
   <div class="opts">
-    <button type="button" id="sound" aria-pressed="false">ovoz: o'chiq</button>
     <div class="skins" id="skins" role="group" aria-label="Rang mavzusi"></div>
   </div>
 </footer>
 
+<dialog id="set" aria-labelledby="set-h">
+  <div class="dh">
+    <h2 id="set-h">Sozlamalar</h2>
+    <button type="button" class="ic sm" id="close-set">yopish ✕</button>
+  </div>
+  <div class="scroll tabs" id="set-tabs"></div>
+  <div id="set-body"></div>
+</dialog>
+
+<dialog id="cust" aria-labelledby="cust-h">
+  <form method="dialog" id="cust-f">
+    <h2 id="cust-h">O'z qiymatingiz</h2>
+    <label id="cust-l" for="cust-n">Soniya</label>
+    <input id="cust-n" type="number" min="1" max="10000" required>
+    <div class="row">
+      <button type="button" class="ic" id="cust-x">bekor qilish</button>
+      <button type="submit" class="ic pri">qo'llash</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="txt" aria-labelledby="txt-h">
+  <form method="dialog" id="txt-f">
+    <h2 id="txt-h">O'z matningiz</h2>
+    <label for="txt-a">Yozmoqchi bo'lgan matnni shu yerga qo'ying</label>
+    <textarea id="txt-a" rows="7" required></textarea>
+    <label class="chk"><input type="checkbox" id="txt-s"> so'zlarni aralashtirish</label>
+    <div class="row">
+      <button type="button" class="ic" id="txt-x">bekor qilish</button>
+      <button type="submit" class="ic pri">saqlash</button>
+    </div>
+  </form>
+</dialog>
+
 <script src="js/words.js"></script>
+<script src="js/text.js"></script>
 <script src="js/stats.js"></script>
 <script src="js/app.js"></script>
 </body>

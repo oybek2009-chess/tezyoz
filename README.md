@@ -1,21 +1,29 @@
 # Tezyoz
 
-O'zbek va ingliz tillarida yozish tezligini o'lchaydigan minimalistik test.
+O'zbek, ingliz va rus tillarida yozish tezligini o'lchaydigan minimalistik test.
 Hech qanday kutubxona va yig'ish (build) bosqichi yo'q: oddiy HTML, CSS va JavaScript.
 
-*A minimalist typing speed test for Uzbek and English. Plain HTML/CSS/JS, no build step.*
+*A minimalist typing speed test for Uzbek (Latin and Cyrillic), English and Russian. Plain HTML/CSS/JS, no build step.*
 
 ## Imkoniyatlar
 
-- **Uch rejim:** vaqt (15, 30, 60, 120 s), so'zlar (10, 25, 50, 100) va maqollar
-- **Ikki til:** English va O'zbekcha
+- **To'rt rejim:** vaqt (15, 30, 60, 120 s yoki o'z qiymatingiz), so'zlar (10, 25, 50, 100 yoki o'z qiymatingiz), maqollar (qisqa, o'rta, uzun) va o'z matningiz
+- **To'rt til:** English, O'zbekcha, Ўзбекча (kirill), Русский
 - **Qo'shimchalar:** tinish belgilari va raqamlar
 - **Natijalar:** WPM, xom tezlik, aniqlik, barqarorlik, belgilar statistikasi, har soniyadagi tezlik grafigi
-- **Xato so'zlar** ro'yxati va **"shu so'zlarni takrorlash"** tugmasi
+- **Xato so'zlar** ro'yxati, **"shu so'zlarni takrorlash"** va **"xato so'zlarni mashq qilish"** tugmalari
 - **Rekordlar** va **so'nggi natijalar tarixi** (brauzerda saqlanadi)
-- **7 ta rang mavzusi:** tizim bo'yicha, kun, tun, qum, dengiz, olcha, o'rmon
-- Klaviatura ovozi, Caps Lock ogohlantirishi, yozish paytida chalg'ituvchi qismlar yashiriladi
+- **10 ta rang mavzusi:** tizim bo'yicha, kun, tun, qum, dengiz, olcha, o'rmon, siyoh, kofe, muz
 - Telefon va planshetda ham ishlaydi
+
+## Sozlamalar
+
+| Bo'lim | Opsiyalar |
+|---|---|
+| Test | qiyinlik (oddiy, ekspert, usta), xatoda to'xtash (harfda, so'zda), ishonch rejimi, ko'r rejim, minimal tezlik va aniqlik, qayta boshlash tugmasi, Caps Lock ogohlantirishi |
+| Ko'rinish | rang mavzusi, 7 ta shrift, matn o'lchami, ko'rinadigan qatorlar soni, kursor shakli (chiziq, blok, tagchiziq, yo'q), silliq kursor, xatoni harf yoki so'z bo'yicha belgilash, taymer, jarayon chizig'i, jonli tezlik va aniqlik, diqqat rejimi |
+| Ovoz | klaviatura ovozi (klik, signal, yozuv mashinasi, pufak), ovoz balandligi, xato ovozi |
+| Ma'lumotlar | sozlamalarni nusxalash va import qilish, standart holatga qaytarish, natija va rekordlarni o'chirish |
 
 ## Tugmalar
 
@@ -53,6 +61,7 @@ npm test
 index.html            sahifa
 css/style.css         uslublar va rang mavzulari
 js/words.js           so'zlar va maqollar
+js/text.js            kirillga o'girish va matn yordamchilari
 js/stats.js           WPM, aniqlik va boshqa hisoblar
 js/app.js             test mantig'i va interfeys
 tests/                unit testlar

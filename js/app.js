@@ -2,12 +2,60 @@
 (function () {
   "use strict";
 
-  const { words: WORDS, quotes: QUOTES } = window.TZWords;
-  const St = window.TZStats;
+  const { words: BASE_WORDS, quotes: BASE_QUOTES } = window.TZWords;
+  const St = window.TZStats, Tx = window.TZText;
   const $ = (id) => document.getElementById(id);
+  const escS = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-  /* ---------- sozlamalar va saqlash ---------- */
-  const N = { time: [15, 30, 60, 120], words: [10, 25, 50, 100], quote: [] };
+  /* ---------- tillar ---------- */
+  const WORDS = Object.assign({}, BASE_WORDS, { uzc: BASE_WORDS.uz.map(Tx.translitUz) });
+  const QUOTES = Object.assign({}, BASE_QUOTES, { uzc: BASE_QUOTES.uz.map(Tx.translitUz) });
+
+  /* ---------- saqlash ---------- */
+  const store = (k, v) => {
+    try {
+      if (v === undefined) return JSON.parse(localStorage.getItem(k));
+      if (v === null) return localStorage.removeItem(k);
+      localStorage.setItem(k, JSON.stringify(v));
+    } catch (e) { return null; }
+  };
+
+  /* ---------- sozlamalar sxemasi ---------- */
+  const N = { time: [15, 30, 60, 120], words: [10, 25, 50, 100] };
+  const ONOFF = [[true, "yoqiq"], [false, "o'chiq"]];
+  const TABS = [["test", "Test"], ["view", "Ko'rinish"], ["sound", "Ovoz"], ["data", "Ma'lumotlar"]];
+  const OPTS = [
+    { t: "test", k: "difficulty", n: "Qiyinlik", d: "Ekspert: xato so'zdan keyin bo'shliq bossangiz test tugaydi. Usta: bitta xato harf bilan test tugaydi.", v: [["normal", "oddiy"], ["expert", "ekspert"], ["master", "usta"]] },
+    { t: "test", k: "stopOnError", n: "Xatoda to'xtash", d: "Harfda: xato harf yozilmaydi. So'zda: so'z to'g'ri bo'lmaguncha keyingisiga o'tolmaysiz.", v: [["off", "o'chiq"], ["letter", "harfda"], ["word", "so'zda"]] },
+    { t: "test", k: "confidence", n: "Ishonch rejimi", d: "Yoqiq: oldingi so'zga qaytib bo'lmaydi. Maksimal: Backspace umuman ishlamaydi.", v: [["off", "o'chiq"], ["on", "yoqiq"], ["max", "maksimal"]] },
+    { t: "test", k: "blind", n: "Ko'r rejim", d: "Xatolar yozish paytida ko'rinmaydi, faqat natijada chiqadi.", v: ONOFF },
+    { t: "test", k: "minWpm", n: "Minimal tezlik (wpm)", d: "Tezlik shundan pastga tushsa, 3 soniyadan keyin test to'xtaydi. 0 — o'chiq.", num: [0, 300] },
+    { t: "test", k: "minAcc", n: "Minimal aniqlik (%)", d: "Aniqlik shundan pastga tushsa, 3 soniyadan keyin test to'xtaydi. 0 — o'chiq.", num: [0, 100] },
+    { t: "test", k: "restartKey", n: "Tez qayta boshlash tugmasi", v: [["both", "Tab+Enter va Esc"], ["tab", "Tab+Enter"], ["esc", "Esc"]] },
+    { t: "test", k: "caps", n: "Caps Lock ogohlantirishi", v: ONOFF },
+    { t: "view", k: "skin", n: "Rang mavzusi", skin: true },
+    { t: "view", k: "font", n: "Shrift", v: [["JetBrains Mono", "JetBrains Mono"], ["Roboto Mono", "Roboto Mono"], ["Fira Code", "Fira Code"], ["IBM Plex Mono", "IBM Plex Mono"], ["Source Code Pro", "Source Code Pro"], ["Ubuntu Mono", "Ubuntu Mono"], ["Space Grotesk", "Space Grotesk"]] },
+    { t: "view", k: "size", n: "Matn o'lchami", v: [["s", "kichik"], ["m", "o'rta"], ["l", "katta"], ["xl", "juda katta"]] },
+    { t: "view", k: "lines", n: "Ko'rinadigan qatorlar", v: [[2, "2"], [3, "3"], [4, "4"], [5, "5"]] },
+    { t: "view", k: "caret", n: "Kursor shakli", v: [["line", "chiziq"], ["block", "blok"], ["under", "tagchiziq"], ["off", "yo'q"]] },
+    { t: "view", k: "smooth", n: "Silliq kursor", v: ONOFF },
+    { t: "view", k: "hl", n: "Xatoni belgilash", d: "Harf: har bir harf darhol ranglanadi. So'z: so'z tugagandan keyin butunlay ranglanadi.", v: [["letter", "harf"], ["word", "so'z"]] },
+    { t: "view", k: "showTimer", n: "Taymer va hisoblagich", v: ONOFF },
+    { t: "view", k: "showBar", n: "Jarayon chizig'i", v: ONOFF },
+    { t: "view", k: "showWpm", n: "Jonli tezlik", v: ONOFF },
+    { t: "view", k: "showAcc", n: "Jonli aniqlik", v: ONOFF },
+    { t: "view", k: "focus", n: "Diqqat rejimi", d: "Yozish paytida menyu va pastki qism yashiriladi.", v: ONOFF },
+    { t: "sound", k: "sound", n: "Klaviatura ovozi", v: [["off", "o'chiq"], ["click", "klik"], ["beep", "signal"], ["type", "yozuv mashinasi"], ["pop", "pufak"]] },
+    { t: "sound", k: "vol", n: "Ovoz balandligi", v: [[0.3, "past"], [0.6, "o'rta"], [1, "baland"]] },
+    { t: "sound", k: "errSound", n: "Xato ovozi", d: "Xato harf yozilganda alohida past ovoz chiqadi.", v: ONOFF }
+  ];
+  const D = {
+    mode: "time", n: 30, lang: "en", punc: false, num: false, quoteLen: "all", shuffle: false,
+    difficulty: "normal", stopOnError: "off", confidence: "off", blind: false, minWpm: 0, minAcc: 0, restartKey: "both", caps: true,
+    skin: "", font: "JetBrains Mono", size: "m", lines: 3, caret: "line", smooth: true, hl: "letter",
+    showTimer: true, showBar: true, showWpm: true, showAcc: true, focus: true,
+    sound: "off", vol: 0.6, errSound: false
+  };
   const SKINS = [
     { id: "", name: "tizim bo'yicha", a: "#fafaf7", b: "#111214" },
     { id: "kun", name: "kun", a: "#fafaf7", b: "#ff6a1a" },
@@ -15,32 +63,48 @@
     { id: "qum", name: "qum", a: "#efe6d2", b: "#b5541c" },
     { id: "dengiz", name: "dengiz", a: "#0c2230", b: "#2ee6c8" },
     { id: "olcha", name: "olcha", a: "#2a0f17", b: "#ff8fab" },
-    { id: "orman", name: "o'rmon", a: "#e8efe4", b: "#2f7d3b" }
+    { id: "orman", name: "o'rmon", a: "#e8efe4", b: "#2f7d3b" },
+    { id: "siyoh", name: "siyoh", a: "#f4f1ff", b: "#4b3fd6" },
+    { id: "kofe", name: "kofe", a: "#2b211b", b: "#e0a96d" },
+    { id: "muz", name: "muz", a: "#eef6fb", b: "#1478b8" }
   ];
-  const store = (k, v) => {
-    try {
-      if (v === undefined) return JSON.parse(localStorage.getItem(k));
-      localStorage.setItem(k, JSON.stringify(v));
-    } catch (e) { return null; }
-  };
-  const S = Object.assign({ mode: "time", n: 30, lang: "en", punc: false, num: false, sound: false, skin: "" }, store("tz-cfg") || {});
-  if (!N[S.mode]) S.mode = "time";
-  if (S.mode !== "quote" && !N[S.mode].includes(S.n)) S.n = N[S.mode][1];
+  const SIZES = { s: "clamp(18px,2vw,22px)", m: "clamp(20px,2.6vw,28px)", l: "clamp(24px,3.2vw,34px)", xl: "clamp(28px,4vw,42px)" };
+
+  function sanitize(src) {
+    const out = Object.assign({}, D);
+    if (!src || typeof src !== "object") return out;
+    for (const k of Object.keys(D)) {
+      if (!(k in src)) continue;
+      const o = OPTS.find((x) => x.k === k), v = src[k];
+      if (o && o.v) { if (o.v.some((p) => p[0] === v)) out[k] = v; }
+      else if (o && o.num) { const x = Math.round(+v); if (x >= o.num[0] && x <= o.num[1]) out[k] = x; }
+      else if (k === "skin") { if (SKINS.some((s) => s.id === v)) out[k] = v; }
+      else if (k === "mode") { if (["time", "words", "quote", "custom"].includes(v)) out[k] = v; }
+      else if (k === "lang") { if (WORDS[v]) out[k] = v; }
+      else if (k === "quoteLen") { if (["all", "short", "medium", "long"].includes(v)) out[k] = v; }
+      else if (k === "n") { const x = Math.round(+v); if (x >= 1 && x <= 10000) out[k] = x; }
+      else if (typeof v === typeof D[k]) out[k] = v;
+    }
+    return out;
+  }
+  const S = sanitize(store("tz-cfg"));
+  let customText = store("tz-text") || "";
 
   /* ---------- holat ---------- */
   const SENT = " ";
-  const inp = $("in"), wordsEl = $("words"), box = $("box"), main = $("main");
-  let words = [], typed = [""], wi = 0, started = false, done = false, t0 = 0, timer = 0;
-  let okK = 0, badK = 0, secKeys = 0, secErr = 0, hist = [], tabArm = false, caret = null, last = null;
+  const inp = $("in"), wordsEl = $("words"), box = $("box"), main = $("main"), root = document.documentElement;
+  let words = [], typed = [""], wi = 0, started = false, done = false, t0 = 0, timer = 0, run = "time", practice = false;
+  let okK = 0, badK = 0, secKeys = 0, secErr = 0, hist = [], tabArm = false, caret = null, last = null, failReason = "";
 
   /* ---------- so'z yaratish ---------- */
   const rnd = (a) => a[Math.floor(Math.random() * a.length)];
+  const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   function gen(n) {
-    const out = [];
+    const list = WORDS[S.lang], out = [];
     let cap = S.punc, prev = "";
     for (let i = 0; i < n; i++) {
-      let w = rnd(WORDS[S.lang]);
-      if (w === prev) w = rnd(WORDS[S.lang]);
+      let w = rnd(list);
+      if (w === prev) w = rnd(list);
       prev = w;
       if (S.num && Math.random() < 0.12) {
         w = String(Math.floor(Math.random() * (Math.random() < 0.5 ? 100 : 10000)));
@@ -56,14 +120,21 @@
         else if (r < 0.27) w += ":";
         else if (r < 0.29) w = '"' + w + '"';
         else if (r < 0.31) w = "(" + w + ")";
-        else if (r < 0.32 && w.length > 3) w = w + "-" + rnd(WORDS[S.lang]);
+        else if (r < 0.32 && w.length > 3) w = w + "-" + rnd(list);
       }
       out.push(w);
     }
     return out;
   }
   function freshWords() {
-    if (S.mode === "quote") return rnd(QUOTES[S.lang]).split(" ");
+    if (S.mode === "quote") {
+      const pool = Tx.byLength(QUOTES[S.lang], S.quoteLen);
+      return rnd(pool.length ? pool : QUOTES[S.lang]).split(" ");
+    }
+    if (S.mode === "custom") {
+      const w = Tx.splitText(customText);
+      return w.length ? (S.shuffle ? shuffle(w) : w) : ["matn", "kiritilmagan"];
+    }
     return gen(S.mode === "time" ? 100 : S.n);
   }
 
@@ -76,7 +147,7 @@
     for (let j = w.length; j < t.length; j++) h += `<i class="ex">${esc(t[j])}</i>`;
     return h;
   }
-  const cls = (i) => "w" + (i < wi && typed[i] !== words[i] ? " err" : "");
+  const cls = (i) => "w" + (i < wi ? " done" + (typed[i] !== words[i] ? " err" : "") : i === wi ? " cur" : "");
   function renderAll() {
     wordsEl.innerHTML = words.map((_, i) => `<div class="${cls(i)}">${wordHTML(i)}</div>`).join("") + '<span id="caret" class="idle"></span>';
     caret = $("caret");
@@ -95,7 +166,8 @@
   function place() {
     const el = wordsEl.children[wi];
     if (!el || el === caret) return;
-    const L = el.children, t = typed[wi].length;
+    const L = S.blind ? [...el.children].filter((x) => !x.classList.contains("ex")) : [...el.children];
+    const t = Math.min(typed[wi].length, S.blind ? words[wi].length : Infinity);
     let x, y;
     if (t < words[wi].length) { x = L[t].offsetLeft; y = L[t].offsetTop; }
     else { const l = L[L.length - 1]; x = l.offsetLeft + l.offsetWidth; y = l.offsetTop; }
@@ -104,57 +176,97 @@
     wordsEl.style.transform = `translateY(${-Math.max(0, el.offsetTop - el.offsetHeight)}px)`;
   }
   function setLive() {
-    if (S.mode === "time") $("count").textContent = started ? Math.max(0, S.n - Math.floor((performance.now() - t0) / 1000)) : S.n;
+    const elapsed = started ? (performance.now() - t0) / 1000 : 0;
+    if (run === "time") $("count").textContent = Math.max(0, S.n - Math.floor(elapsed));
     else $("count").textContent = `${wi}/${words.length}`;
     $("lacc").textContent = started ? Math.round(St.accuracy(okK, badK)) + "%" : "";
+    const p = run === "time" ? Math.min(1, (Math.floor(elapsed) + (started ? 1 : 0)) / S.n) : wi / words.length;
+    $("bar").firstElementChild.style.width = (started || run !== "time" ? p * 100 : 0) + "%";
   }
 
   /* ---------- ovoz ---------- */
-  let actx = null;
-  function beep(ok) {
-    if (!S.sound) return;
+  let actx = null, noise = null;
+  function ctx() {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === "suspended") actx.resume();
+    return actx;
+  }
+  function tone(type, f1, f2, dur, gain) {
+    const a = ctx(), o = a.createOscillator(), g = a.createGain(), t = a.currentTime;
+    o.type = type;
+    o.frequency.setValueAtTime(f1, t);
+    if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    g.gain.setValueAtTime(gain * S.vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(a.destination);
+    o.start(t); o.stop(t + dur + 0.02);
+  }
+  function burst() {
+    const a = ctx(), t = a.currentTime;
+    if (!noise) {
+      noise = a.createBuffer(1, a.sampleRate * 0.05, a.sampleRate);
+      const d = noise.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3;
+    }
+    const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+    s.buffer = noise; f.type = "bandpass"; f.frequency.value = 1800 + Math.random() * 600; f.Q.value = 1.2;
+    g.gain.value = 0.5 * S.vol;
+    s.connect(f).connect(g).connect(a.destination);
+    s.start(t);
+  }
+  function beep(ok, force) {
     try {
-      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-      const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime;
-      o.type = ok ? "triangle" : "square";
-      o.frequency.value = ok ? 900 + Math.random() * 200 : 220;
-      g.gain.setValueAtTime(ok ? 0.05 : 0.04, t);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + (ok ? 0.03 : 0.08));
-      o.connect(g).connect(actx.destination);
-      o.start(t); o.stop(t + 0.09);
+      if (!ok && S.errSound) return tone("square", 180, 0, 0.09, 0.05);
+      const k = force || S.sound;
+      if (k === "click") tone("triangle", 900 + Math.random() * 200, 0, 0.03, 0.07);
+      else if (k === "beep") tone("sine", 620, 0, 0.06, 0.08);
+      else if (k === "type") burst();
+      else if (k === "pop") tone("sine", 900, 220, 0.07, 0.1);
     } catch (e) { /* ovoz yo'q */ }
   }
 
   /* ---------- test jarayoni ---------- */
-  function reset(same) {
+  function reset(how) {
     clearInterval(timer);
-    words = same && last ? last.slice() : freshWords();
-    last = words.slice();
-    typed = [""]; wi = 0; started = false; done = false;
+    practice = false;
+    if (how === "same" && last) words = last.slice();
+    else if (how === "practice") {
+      const m = St.mistakes(words, typed, wi, 50).map((x) => x.word);
+      words = shuffle([].concat(m, m, m)).slice(0, 60);
+      practice = true;
+    } else words = freshWords();
+    if (!practice) last = words.slice();
+    run = !practice && S.mode === "time" ? "time" : "list";
+    typed = [""]; wi = 0; started = false; done = false; failReason = "";
     okK = 0; badK = 0; secKeys = 0; secErr = 0; hist = []; tabArm = false;
     main.classList.remove("fin");
     document.body.classList.remove("typing");
     $("lwpm").textContent = "";
+    $("bar").firstElementChild.style.transition = "none";
     wordsEl.style.transform = "";
     renderAll(); setLive();
-    requestAnimationFrame(place);
+    requestAnimationFrame(() => { place(); $("bar").firstElementChild.style.transition = ""; });
     focusIn();
   }
   function start() {
     started = true;
     t0 = performance.now();
     caret.classList.remove("idle");
-    document.body.classList.add("typing");
+    if (S.focus) document.body.classList.add("typing");
     timer = setInterval(tick, 1000);
+    setLive();
   }
   function tick() {
     const s = hist.length + 1, sec = (performance.now() - t0) / 1000;
     const w = Math.round(St.wpm(St.correctChars(words, typed, wi), sec));
+    const acc = St.accuracy(okK, badK);
     hist.push({ s, wpm: w, raw: secKeys * 12, err: secErr });
     secKeys = 0; secErr = 0;
     $("lwpm").textContent = w + " wpm";
     setLive();
-    if (S.mode === "time" && s >= S.n) finish();
+    if (run === "time" && s >= S.n) return finish();
+    if (s >= 3 && S.minWpm && w < S.minWpm) return finish(`Tezlik ${S.minWpm} wpm dan pastga tushdi`);
+    if (s >= 3 && S.minAcc && acc < S.minAcc) return finish(`Aniqlik ${S.minAcc}% dan pastga tushdi`);
   }
   function key(ok) { if (ok) okK++; else { badK++; secErr++; } secKeys++; beep(ok); }
   function onChar(c) {
@@ -162,38 +274,47 @@
     if (!started) start();
     if (c === " ") {
       if (typed[wi] === "") return;
-      key(typed[wi] === words[wi]);
+      const right = typed[wi] === words[wi];
+      if (!right && S.stopOnError === "word") { key(false); return; }
+      key(right);
+      if (!right && S.difficulty === "expert") { wi++; typed[wi] = ""; return finish("Ekspert rejimi: xato so'z yuborildi"); }
       wi++; typed[wi] = "";
-      renderWord(wi - 1);
-      if (S.mode !== "time" && wi >= words.length) return finish();
-      if (S.mode === "time" && words.length - wi < 40) append(60);
+      renderWord(wi - 1); renderWord(wi);
+      if (run === "list" && wi >= words.length) return finish();
+      if (run === "time" && words.length - wi < 40) append(60);
     } else {
       if (typed[wi].length >= words[wi].length + 15) return;
+      const ok = words[wi][typed[wi].length] === c;
+      if (!ok && S.stopOnError === "letter") { key(false); return; }
       typed[wi] += c;
-      key(words[wi][typed[wi].length - 1] === c);
+      key(ok);
       renderWord(wi);
-      if (S.mode !== "time" && wi === words.length - 1 && typed[wi] === words[wi]) { wi++; typed[wi] = ""; return finish(); }
+      if (!ok && S.difficulty === "master") { wi++; typed[wi] = ""; return finish("Usta rejimi: xato harf yozildi"); }
+      if (run === "list" && wi === words.length - 1 && typed[wi] === words[wi]) { wi++; typed[wi] = ""; return finish(); }
     }
     setLive(); place();
   }
   function back(whole) {
-    if (done || !started) return;
+    if (done || !started || S.confidence === "max") return;
     if (typed[wi] === "") {
-      if (wi === 0 || typed[wi - 1] === words[wi - 1]) return;
+      if (wi === 0 || typed[wi - 1] === words[wi - 1] || S.confidence === "on") return;
       typed.pop(); wi--;
+      renderWord(wi + 1);
     }
     typed[wi] = whole ? "" : typed[wi].slice(0, -1);
     renderWord(wi); setLive(); place();
   }
 
   /* ---------- natija ---------- */
-  function finish() {
+  let lastResult = "";
+  function finish(reason) {
     done = true;
+    failReason = reason || "";
     clearInterval(timer);
     document.body.classList.remove("typing");
     const elapsed = (performance.now() - t0) / 1000;
-    const sec = S.mode === "time" ? S.n : Math.max(elapsed, 0.5);
-    if (S.mode !== "time" && secKeys) {
+    const sec = run === "time" && !reason ? S.n : Math.max(elapsed, 0.5);
+    if ((run !== "time" || reason) && secKeys) {
       const part = Math.max(0.2, sec - hist.length);
       hist.push({ s: Math.round(sec * 10) / 10, wpm: Math.round(St.wpm(St.correctChars(words, typed, wi), sec)), raw: Math.round((secKeys * 12) / part), err: secErr });
     }
@@ -204,6 +325,8 @@
     const cons = Math.round(St.consistency(hist.map((h) => h.raw)));
     const label = testLabel();
 
+    $("fail").hidden = !reason;
+    $("fail").textContent = reason ? "Test to'xtatildi: " + reason : "";
     $("r-wpm").textContent = wpm;
     $("r-acc").textContent = acc + "%";
     $("r-raw").textContent = raw;
@@ -212,17 +335,21 @@
     $("r-time").textContent = (Math.round(sec * 10) / 10) + "s";
     $("r-type").textContent = label;
 
-    const bk = "tz-best-" + bestKey(), prev = store(bk) || 0, isPb = wpm > prev && acc >= 75 && sec >= 5;
+    const canPb = !reason && !practice && S.mode !== "custom";
+    const bk = "tz-best-" + bestKey(), prev = store(bk) || 0, isPb = canPb && wpm > prev && acc >= 75 && sec >= 5;
     if (isPb) store(bk, wpm);
     $("pb").style.display = isPb ? "inline-block" : "none";
 
     const m = St.mistakes(words, typed, wi, 30);
     $("mist-w").hidden = !m.length;
+    $("practice").hidden = !m.length;
     $("mist").innerHTML = m.map((x) => `<span>${escS(x.word)}<s>${escS(x.typed)}</s></span>`).join("");
 
-    const h = store("tz-hist") || [];
-    h.unshift({ d: Date.now(), t: label, wpm, acc });
-    store("tz-hist", h.slice(0, 50));
+    if (!reason) {
+      const h = store("tz-hist") || [];
+      h.unshift({ d: Date.now(), t: label, wpm, acc });
+      store("tz-hist", h.slice(0, 50));
+    }
     renderHist();
 
     lastResult = `Tezyoz: ${wpm} wpm, ${acc}% aniqlik (${label})`;
@@ -231,22 +358,26 @@
     draw();
     $("again").focus();
   }
-  let lastResult = "";
-  const escS = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const LANGS = { en: "en", uz: "uz", uzc: "uz-kirill", ru: "ru" };
   function testLabel() {
+    if (practice) return "xatolar mashqi · " + LANGS[S.lang];
+    if (S.mode === "custom") return "o'z matni";
     const base = S.mode === "time" ? `vaqt ${S.n}s` : S.mode === "words" ? `${S.n} so'z` : "maqol";
-    const ex = [S.punc && S.mode !== "quote" ? "belgilar" : "", S.num && S.mode !== "quote" ? "raqamlar" : ""].filter(Boolean);
-    return [base, S.lang, ...ex].join(" · ");
+    const ex = S.mode === "quote" ? [] : [S.punc ? "belgilar" : "", S.num ? "raqamlar" : ""].filter(Boolean);
+    const diff = S.difficulty !== "normal" ? [S.difficulty === "expert" ? "ekspert" : "usta"] : [];
+    return [base, LANGS[S.lang], ...ex, ...diff].join(" · ");
   }
-  function bestKey() { return [S.mode, S.mode === "quote" ? 0 : S.n, S.lang, S.punc ? 1 : 0, S.num ? 1 : 0].join("-"); }
+  function bestKey() { return [S.mode, S.mode === "quote" ? S.quoteLen : S.n, S.lang, S.punc ? 1 : 0, S.num ? 1 : 0, S.difficulty].join("-"); }
   function showBest() {
+    if (S.mode === "custom") { $("best").textContent = "O'z matningiz bilan mashq"; return; }
     const b = store("tz-best-" + bestKey());
     $("best").innerHTML = `Rekord (${escS(testLabel())}): <strong>${b ? b + " wpm" : "—"}</strong>`;
   }
   function renderHist() {
     const h = store("tz-hist") || [];
     $("hist-w").hidden = !h.length;
-    const fmt = (d) => { const x = new Date(d); return `${String(x.getDate()).padStart(2, "0")}.${String(x.getMonth() + 1).padStart(2, "0")} ${String(x.getHours()).padStart(2, "0")}:${String(x.getMinutes()).padStart(2, "0")}`; };
+    const p = (x) => String(x).padStart(2, "0");
+    const fmt = (d) => { const x = new Date(d); return `${p(x.getDate())}.${p(x.getMonth() + 1)} ${p(x.getHours())}:${p(x.getMinutes())}`; };
     $("hist").tBodies[0].innerHTML = h.slice(0, 10).map((r) => `<tr><td>${fmt(r.d)}</td><td>${escS(r.t)}</td><td>${+r.wpm}</td><td>${+r.acc}%</td></tr>`).join("");
   }
 
@@ -278,11 +409,43 @@
   const ro = new ResizeObserver(() => { draw(); if (!done && caret) place(); });
   ro.observe(svg); ro.observe(wordsEl);
 
+  /* ---------- ko'rinish sozlamalarini qo'llash ---------- */
+  const loadedFonts = new Set(["JetBrains Mono", "Space Grotesk"]);
+  function apply() {
+    if (S.skin) root.dataset.skin = S.skin; else delete root.dataset.skin;
+    if (!loadedFonts.has(S.font)) {
+      loadedFonts.add(S.font);
+      const l = document.createElement("link");
+      l.rel = "stylesheet";
+      l.href = `https://fonts.googleapis.com/css2?family=${S.font.replace(/ /g, "+")}:wght@400&display=swap`;
+      document.head.appendChild(l);
+    }
+    root.style.setProperty("--tfont", `"${S.font}", "JetBrains Mono", ui-monospace, monospace`);
+    root.style.setProperty("--tsize", SIZES[S.size]);
+    root.style.setProperty("--lines", S.lines);
+    const b = document.body.classList;
+    ["line", "block", "under", "off"].forEach((c) => b.toggle("caret-" + c, S.caret === c));
+    b.toggle("nosmooth", !S.smooth);
+    b.toggle("blind", S.blind);
+    b.toggle("hlw", S.hl === "word");
+    $("count").hidden = !S.showTimer;
+    $("lwpm").hidden = !S.showWpm;
+    $("lacc").hidden = !S.showAcc;
+    $("bar").hidden = !S.showBar;
+    if (!S.caps) $("caps").hidden = true;
+    store("tz-cfg", S);
+    store("tz-skin", S.skin);
+    if (document.fonts && document.fonts.load) document.fonts.load(`16px "${S.font}"`).then(() => { if (!done) place(); }, () => {});
+    if (!done) requestAnimationFrame(place);
+  }
+
   /* ---------- kiritish ---------- */
+  const dialogOpen = () => !!document.querySelector("dialog[open]");
   function focusIn() {
+    if (dialogOpen()) return;
     inp.value = SENT;
     inp.focus({ preventScroll: true });
-    try { inp.setSelectionRange(1, 1); } catch (e) { /* ba'zi brauzerlar */ }
+    try { inp.setSelectionRange(1, 1); } catch (e) { /* */ }
     box.classList.remove("blur");
   }
   inp.addEventListener("input", () => {
@@ -293,7 +456,7 @@
     try { inp.setSelectionRange(1, 1); } catch (e) { /* */ }
   });
   inp.addEventListener("keydown", (e) => {
-    $("caps").hidden = !(e.getModifierState && e.getModifierState("CapsLock"));
+    if (S.caps) $("caps").hidden = !(e.getModifierState && e.getModifierState("CapsLock"));
     if (e.key === "Backspace" && (e.ctrlKey || e.altKey || e.metaKey)) { e.preventDefault(); back(true); }
   });
   inp.addEventListener("blur", () => {
@@ -301,61 +464,188 @@
   });
   box.addEventListener("click", focusIn);
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Tab") { e.preventDefault(); tabArm = true; $(done ? "again" : "restart").focus(); return; }
-    if (e.key === "Escape") { e.preventDefault(); reset(); return; }
+    if (dialogOpen()) return;
+    const tabOk = S.restartKey !== "esc", escOk = S.restartKey !== "tab";
+    if (e.key === "Tab" && tabOk) { e.preventDefault(); tabArm = true; $(done ? "again" : "restart").focus(); return; }
+    if (e.key === "Escape" && escOk) { e.preventDefault(); reset(); return; }
     if (e.key === "Enter" && tabArm) { e.preventDefault(); reset(); return; }
     tabArm = false;
-    if (!done && document.activeElement !== inp && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target.closest && e.target.closest("button,a"))) focusIn();
+    if (!done && document.activeElement !== inp && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target.closest && e.target.closest("button,a,input,textarea"))) focusIn();
   });
   document.addEventListener("mousemove", () => document.body.classList.remove("typing"));
 
   $("restart").addEventListener("click", (e) => { e.stopPropagation(); reset(); });
   $("again").addEventListener("click", () => reset());
-  $("repeat").addEventListener("click", () => reset(true));
-  $("copy").addEventListener("click", async () => {
-    const b = $("copy");
-    try { await navigator.clipboard.writeText(lastResult); b.textContent = "nusxalandi ✓"; }
-    catch (e) { b.textContent = "nusxalab bo'lmadi"; }
-    setTimeout(() => (b.textContent = "natijani nusxalash"), 1600);
-  });
-  $("clear").addEventListener("click", () => { store("tz-hist", []); renderHist(); });
+  $("repeat").addEventListener("click", () => reset("same"));
+  $("practice").addEventListener("click", () => reset("practice"));
+  async function copyText(text, btn, label) {
+    try { await navigator.clipboard.writeText(text); btn.textContent = "nusxalandi ✓"; }
+    catch (e) { btn.textContent = "nusxalab bo'lmadi"; }
+    setTimeout(() => (btn.textContent = label), 1600);
+  }
+  $("copy").addEventListener("click", () => copyText(lastResult, $("copy"), "natijani nusxalash"));
+  $("clear").addEventListener("click", () => { store("tz-hist", null); renderHist(); });
 
-  /* ---------- menyu ---------- */
+  /* ---------- yuqori menyu ---------- */
   function renderNav() {
-    $("g-n").innerHTML = N[S.mode].map((n) => `<button type="button" id="n-${n}" data-n="${n}" class="${n === S.n ? "on" : ""}">${n}</button>`).join("");
-    $("g-n").hidden = $("sep-n").hidden = S.mode === "quote";
-    $("g-extra").style.visibility = S.mode === "quote" ? "hidden" : "";
+    const g = $("g-n");
+    if (S.mode === "quote") {
+      g.innerHTML = [["all", "hammasi"], ["short", "qisqa"], ["medium", "o'rta"], ["long", "uzun"]]
+        .map(([k, n]) => `<button type="button" id="q-${k}" data-ql="${k}" class="${S.quoteLen === k ? "on" : ""}">${n}</button>`).join("");
+    } else if (S.mode === "custom") {
+      g.innerHTML = `<button type="button" id="edit-text" data-edit="1">✎ matnni tahrirlash</button>`;
+    } else {
+      const list = N[S.mode], isCustom = !list.includes(S.n);
+      g.innerHTML = list.map((n) => `<button type="button" id="n-${n}" data-n="${n}" class="${n === S.n ? "on" : ""}">${n}</button>`).join("") +
+        `<button type="button" id="n-custom" data-cn="1" class="${isCustom ? "on" : ""}" aria-label="O'z qiymatingiz">${isCustom ? S.n : "✎"}</button>`;
+    }
+    const plain = S.mode === "time" || S.mode === "words";
+    $("g-extra").hidden = $("sep-extra").hidden = !plain;
+    $("g-lang").hidden = $("sep-lang").hidden = S.mode === "custom";
     document.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("on", b.dataset.mode === S.mode));
     document.querySelectorAll("[data-lang]").forEach((b) => b.classList.toggle("on", b.dataset.lang === S.lang));
     document.querySelectorAll("[data-k]").forEach((b) => { b.classList.toggle("on", S[b.dataset.k]); b.setAttribute("aria-pressed", String(S[b.dataset.k])); });
-    $("sound").textContent = "ovoz: " + (S.sound ? "yoqiq" : "o'chiq");
-    $("sound").classList.toggle("on", S.sound);
-    $("sound").setAttribute("aria-pressed", String(S.sound));
-    $("skins").innerHTML = SKINS.map((k) => `<button type="button" id="skin-${k.id || "auto"}" data-skin="${k.id}" class="${k.id === S.skin ? "on" : ""}" style="--a:${k.a};--b:${k.b}" title="${k.name}" aria-label="Mavzu: ${k.name}"></button>`).join("");
-    if (S.skin) document.documentElement.dataset.skin = S.skin; else delete document.documentElement.dataset.skin;
+    renderSkins($("skins"));
     store("tz-cfg", S);
-    store("tz-skin", S.skin);
     showBest();
   }
   document.querySelector("nav").addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (!b) return;
-    if (b.dataset.mode && b.dataset.mode !== S.mode) { S.mode = b.dataset.mode; S.n = S.mode === "time" ? 30 : S.mode === "words" ? 25 : 0; }
+    if (b.dataset.cn) return openCustom();
+    if (b.dataset.edit) return openText();
+    if (b.dataset.mode && b.dataset.mode !== S.mode) {
+      S.mode = b.dataset.mode;
+      if (S.mode === "time") S.n = 30;
+      if (S.mode === "words") S.n = 25;
+      if (S.mode === "custom" && !Tx.splitText(customText).length) { renderNav(); return openText(); }
+    }
     if (b.dataset.n) S.n = +b.dataset.n;
+    if (b.dataset.ql) S.quoteLen = b.dataset.ql;
     if (b.dataset.lang) S.lang = b.dataset.lang;
     if (b.dataset.k) S[b.dataset.k] = !S[b.dataset.k];
     renderNav(); reset();
   });
-  $("sound").addEventListener("click", () => { S.sound = !S.sound; renderNav(); beep(true); });
-  $("skins").addEventListener("click", (e) => {
-    const b = e.target.closest("button");
+
+  /* ---------- o'z qiymati va o'z matni ---------- */
+  function openCustom() {
+    $("cust-l").textContent = S.mode === "time" ? "Necha soniya? (1–3600)" : "Nechta so'z? (1–1000)";
+    $("cust-n").max = S.mode === "time" ? 3600 : 1000;
+    $("cust-n").value = S.n;
+    $("cust").showModal();
+    $("cust-n").select();
+  }
+  $("cust-x").addEventListener("click", () => $("cust").close());
+  $("cust-f").addEventListener("submit", () => {
+    const v = Math.round(+$("cust-n").value);
+    if (v >= 1 && v <= +$("cust-n").max) S.n = v;
+  });
+  $("cust").addEventListener("close", () => { renderNav(); reset(); });
+
+  function openText() {
+    $("txt-a").value = customText;
+    $("txt-s").checked = S.shuffle;
+    $("txt").showModal();
+    $("txt-a").focus();
+  }
+  $("txt-x").addEventListener("click", () => $("txt").close());
+  $("txt-f").addEventListener("submit", () => {
+    customText = $("txt-a").value.slice(0, 20000);
+    S.shuffle = $("txt-s").checked;
+    store("tz-text", customText);
+  });
+  $("txt").addEventListener("close", () => {
+    if (S.mode === "custom" && !Tx.splitText(customText).length) S.mode = "time", S.n = 30;
+    renderNav(); reset();
+  });
+
+  /* ---------- rang mavzulari ---------- */
+  function renderSkins(el) {
+    el.innerHTML = SKINS.map((k) => `<button type="button" data-skin="${k.id}" class="skin${k.id === S.skin ? " on" : ""}" style="--a:${k.a};--b:${k.b}" title="${k.name}" aria-label="Mavzu: ${k.name}" aria-pressed="${k.id === S.skin}"></button>`).join("");
+  }
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest && e.target.closest("button.skin");
     if (!b) return;
     S.skin = b.dataset.skin;
-    renderNav();
-    if (!done) focusIn();
+    apply();
+    renderSkins($("skins"));
+    if ($("set").open) renderSettings();
+    else if (!done) focusIn();
+  });
+
+  /* ---------- sozlamalar oynasi ---------- */
+  let tab = "test";
+  function optHTML(o) {
+    let ctl;
+    if (o.skin) ctl = `<div class="skins" id="set-skins"></div>`;
+    else if (o.num) ctl = `<input type="number" id="opt-${o.k}" data-num="${o.k}" min="${o.num[0]}" max="${o.num[1]}" value="${S[o.k]}">`;
+    else ctl = `<div class="seg">${o.v.map((p, i) => `<button type="button" id="opt-${o.k}-${i}" data-opt="${o.k}" data-i="${i}" class="${S[o.k] === p[0] ? "on" : ""}" aria-pressed="${S[o.k] === p[0]}">${escS(p[1])}</button>`).join("")}</div>`;
+    return `<div class="opt"><div class="on-l"><h3>${o.n}</h3>${o.d ? `<p>${o.d}</p>` : ""}</div>${ctl}</div>`;
+  }
+  function dataHTML() {
+    return `<div class="opt"><div class="on-l"><h3>Sozlamalarni nusxalash</h3><p>Boshqa qurilmaga ko'chirish uchun sozlamalaringiz matn ko'rinishida nusxalanadi.</p></div>
+      <div class="seg"><button type="button" id="exp">nusxalash</button></div></div>
+      <div class="opt col"><div class="on-l"><h3>Sozlamalarni import qilish</h3><p>Nusxalangan matnni shu yerga qo'ying.</p></div>
+      <textarea id="imp-a" rows="3" aria-label="Import qilinadigan sozlamalar"></textarea>
+      <div class="seg"><button type="button" id="imp">import qilish</button><span id="imp-m" class="msg"></span></div></div>
+      <div class="opt"><div class="on-l"><h3>Standart sozlamalar</h3><p>Barcha sozlamalar boshlang'ich holatga qaytadi.</p></div>
+      <div class="seg"><button type="button" id="rst">qaytarish</button></div></div>
+      <div class="opt"><div class="on-l"><h3>Natijalar va rekordlarni o'chirish</h3><p>Tarix va barcha rekordlar bu brauzerdan o'chiriladi. Buni qaytarib bo'lmaydi.</p></div>
+      <div class="seg"><button type="button" id="wipe" class="danger">o'chirish</button></div></div>`;
+  }
+  function renderSettings() {
+    $("set-tabs").innerHTML = TABS.map(([k, n]) => `<button type="button" id="tab-${k}" data-tab="${k}" class="${tab === k ? "on" : ""}" aria-pressed="${tab === k}">${n}</button>`).join("");
+    $("set-body").innerHTML = tab === "data" ? dataHTML() : OPTS.filter((o) => o.t === tab).map(optHTML).join("");
+    const sk = $("set-skins");
+    if (sk) renderSkins(sk);
+  }
+  $("open-set").addEventListener("click", () => { renderSettings(); $("set").showModal(); });
+  $("close-set").addEventListener("click", () => $("set").close());
+  $("set").addEventListener("close", () => { renderNav(); reset(); });
+  $("set").addEventListener("click", (e) => {
+    if (e.target === $("set")) return $("set").close();
+    const b = e.target.closest("button");
+    if (!b) return;
+    if (b.dataset.tab) { tab = b.dataset.tab; return renderSettings(); }
+    if (b.dataset.opt) {
+      const o = OPTS.find((x) => x.k === b.dataset.opt);
+      S[o.k] = o.v[+b.dataset.i][0];
+      apply(); renderSettings();
+      if (o.k === "sound" || o.k === "vol") beep(true, S.sound === "off" ? "click" : S.sound);
+      if (o.k === "errSound" && S.errSound) beep(false);
+      $(b.id) && $(b.id).focus();
+      return;
+    }
+    if (b.id === "exp") return copyText(JSON.stringify(S), b, "nusxalash");
+    if (b.id === "imp") {
+      try {
+        const v = JSON.parse($("imp-a").value);
+        if (!v || typeof v !== "object") throw 0;
+        Object.assign(S, sanitize(Object.assign({}, S, v)));
+        apply(); renderSettings();
+        $("imp-m").textContent = "import qilindi ✓";
+      } catch (er) { $("imp-m").textContent = "matn noto'g'ri"; }
+      return;
+    }
+    if (b.id === "rst") { Object.assign(S, D); apply(); renderSettings(); return; }
+    if (b.id === "wipe") {
+      if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "aniqmi? yana bosing"; return; }
+      try { Object.keys(localStorage).filter((k) => k.startsWith("tz-best-") || k === "tz-hist").forEach((k) => localStorage.removeItem(k)); } catch (er) { /* */ }
+      b.textContent = "o'chirildi ✓"; delete b.dataset.sure;
+      renderHist(); showBest();
+    }
+  });
+  $("set").addEventListener("change", (e) => {
+    const k = e.target.dataset && e.target.dataset.num;
+    if (!k) return;
+    const o = OPTS.find((x) => x.k === k), v = Math.round(+e.target.value);
+    S[k] = Math.max(o.num[0], Math.min(o.num[1], isFinite(v) ? v : 0));
+    e.target.value = S[k];
+    apply();
   });
 
   /* ---------- ishga tushirish ---------- */
+  apply();
   renderNav();
   renderHist();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (!started) place(); });
