@@ -317,7 +317,7 @@
     secKeys = 0; secErr = 0;
     $("lwpm").textContent = w + " wpm";
     setLive();
-    if (run === "time" && s >= S.n) return finish();
+    if (run === "time" && (s >= S.n || sec >= S.n)) return finish();
     if (run === "time" && S.tickSound && S.n - s <= 5) tickTone(S.n - s === 1);
     if (s >= 3 && S.minWpm && w < S.minWpm) return finish(`Tezlik ${S.minWpm} wpm dan pastga tushdi`);
     if (s >= 3 && S.minAcc && acc < S.minAcc) return finish(`Aniqlik ${S.minAcc}% dan pastga tushdi`);
@@ -529,6 +529,7 @@
     }
   }
   function openBoard() {
+    if (started && !done) reset();
     if (Bd.MODES[S.mode]) { LB.mode = S.mode; if (Bd.MODES[S.mode].includes(S.n)) LB.n = S.n; }
     if (!Bd.MODES[LB.mode].includes(LB.n)) LB.n = Bd.MODES[LB.mode][1];
     LB.lang = S.lang; LB.punc = S.punc; LB.num = S.num;
@@ -703,18 +704,40 @@
       box.classList.add("blur", "start");
       return;
     }
-    inp.value = SENT;
+    if (!composing) resetInput();
     inp.focus({ preventScroll: true });
-    try { inp.setSelectionRange(1, 1); } catch (e) { /* */ }
     box.classList.remove("blur", "start");
   }
-  inp.addEventListener("input", () => {
-    const v = inp.value;
-    if (v.length < SENT.length) back(false);
-    else for (const c of v.slice(SENT.length)) onChar(c);
-    inp.value = SENT;
+  /* Android klaviaturalari harflarni "kompozitsiya" bilan yozadi: bu paytda qiymatga tegmay,
+     oldingi holat bilan farqini olamiz, aks holda harflar ikki marta yozilishi mumkin */
+  let composing = false, prevVal = SENT;
+  function resetInput() {
+    inp.value = SENT; prevVal = SENT;
     try { inp.setSelectionRange(1, 1); } catch (e) { /* */ }
+  }
+  function applyDiff(v) {
+    let p = 0;
+    while (p < prevVal.length && p < v.length && prevVal[p] === v[p]) p++;
+    for (let i = prevVal.length; i > Math.max(p, SENT.length); i--) back(false);
+    if (p < SENT.length && v.length < SENT.length) back(false);
+    for (const c of v.slice(Math.max(p, SENT.length))) onChar(c);
+    prevVal = v.length >= SENT.length ? v : SENT;
+  }
+  inp.addEventListener("compositionstart", () => { composing = true; prevVal = inp.value; });
+  inp.addEventListener("compositionend", () => {
+    composing = false;
+    if (inp.value !== prevVal) applyDiff(inp.value);
+    resetInput();
   });
+  inp.addEventListener("input", (e) => {
+    if (composing || e.isComposing) { applyDiff(inp.value); return; }
+    const v = inp.value;
+    if (v.length < SENT.length) back(e.inputType === "deleteWordBackward" || e.inputType === "deleteSoftLineBackward");
+    else for (const c of v.slice(SENT.length)) onChar(c);
+    resetInput();
+  });
+  /* matnni qo'yib yoki sudrab tashlab aldab bo'lmaydi */
+  ["paste", "drop"].forEach((t) => inp.addEventListener(t, (e) => e.preventDefault()));
   inp.addEventListener("keydown", (e) => {
     if (S.caps) $("caps").hidden = !(e.getModifierState && e.getModifierState("CapsLock"));
     if (e.key === "Backspace" && (e.ctrlKey || e.altKey || e.metaKey)) { e.preventDefault(); back(true); }
@@ -745,7 +768,16 @@
     setTimeout(() => (btn.textContent = label), 1600);
   }
   $("copy").addEventListener("click", () => copyText(lastResult, $("copy"), "natijani nusxalash"));
-  $("clear").addEventListener("click", () => { store("tz-hist", null); renderHist(); });
+  $("clear").addEventListener("click", () => {
+    const b = $("clear");
+    if (!b.dataset.sure) {
+      b.dataset.sure = "1"; b.textContent = "statistika ham o'chadi. Aniqmi? Yana bosing";
+      setTimeout(() => { delete b.dataset.sure; b.textContent = "tarixni tozalash"; }, 4000);
+      return;
+    }
+    delete b.dataset.sure; b.textContent = "tarixni tozalash";
+    store("tz-hist", null); renderHist();
+  });
 
   /* ---------- yuqori menyu ---------- */
   function renderNav() {
@@ -949,14 +981,17 @@
     statsShown = 20;
     renderStats();
     window.scrollTo(0, 0);
-    if (push && location.hash !== "#statistika") history.pushState(null, "", "#statistika");
+    if (push && location.hash !== "#statistika") { history.pushState({ tzStats: 1 }, "", "#statistika"); }
     $("st-back").focus({ preventScroll: true });
   }
   function closeStats(push) {
     if (!statsOpen()) return;
     document.body.classList.remove("st-open");
     $("stats-pg").hidden = true;
-    if (push && location.hash === "#statistika") history.pushState(null, "", location.pathname + location.search);
+    if (push && location.hash === "#statistika") {
+      if (history.state && history.state.tzStats) history.back();
+      else history.replaceState(null, "", location.pathname + location.search);
+    }
     renderNav(); reset();
   }
   function segHTML(key, items) {

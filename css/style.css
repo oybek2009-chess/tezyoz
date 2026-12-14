@@ -344,3 +344,9 @@ body.st-open main, body.st-open header nav, body.st-open .best { display: none; 
   #st-gr th:nth-child(5), #st-gr td:nth-child(5) { display: none; }
   #st-all th:nth-child(5), #st-all td:nth-child(5) { display: none; }
 }
+
+/* ---------- o'rta ekranlar: tepa tugmalar faqat belgi bilan ---------- */
+@media (min-width: 601px) and (max-width: 960px) {
+  header .t { display: none; }
+  #theme, #open-st, #open-lb, #open-set { min-width: 42px; padding: 0 11px; font-size: 16px; }
+}
