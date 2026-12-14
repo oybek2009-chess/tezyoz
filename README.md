@@ -27,7 +27,7 @@ Hech qanday kutubxona va yig'ish (build) bosqichi yo'q: oddiy HTML, CSS va JavaS
 |---|---|
 | Test | qiyinlik (oddiy, ekspert, usta), xatoda to'xtash (harfda, so'zda), ishonch rejimi, ko'r rejim, minimal tezlik va aniqlik, qayta boshlash tugmasi, Caps Lock ogohlantirishi |
 | Ko'rinish | rang mavzusi, 7 ta shrift, matn o'lchami, ko'rinadigan qatorlar soni, kursor shakli (chiziq, blok, tagchiziq, yo'q), silliq kursor, xatoni harf yoki so'z bo'yicha belgilash, ekrandagi klaviatura (keyingi tugma, bosilgan tugma, ikkalasi, o'chiq), xatolar xaritasi, taymer, jarayon chizig'i, jonli tezlik va aniqlik, diqqat rejimi |
-| Ovoz | klaviatura ovozi (klik, signal, yozuv mashinasi, pufak), ovoz balandligi, xato ovozi |
+| Ovoz | klaviatura ovozi (klik, mexanik, yozuv mashinasi, signal, pufak, tomchi, musiqa, retro), ovoz balandligi, xato ovozi (past, zarba, g'uvillash), voqea ohanglari (boshlanish, tugash, yangi rekord, to'xtatildi), oxirgi 5 soniya chiqillashi |
 | Ma'lumotlar | sozlamalarni nusxalash va import qilish, standart holatga qaytarish, natija va rekordlarni o'chirish |
 
 ## Tugmalar

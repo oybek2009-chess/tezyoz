@@ -54,16 +54,18 @@
     { t: "view", k: "kb", n: "Ekrandagi klaviatura", d: "Keyingi tugma: qaysi tugmani bosish kerakligi ko'rsatiladi. Bosilgan tugma: bosgan tugmangiz yashil yoki qizil yonadi.", v: [["next", "keyingi tugma"], ["press", "bosilgan tugma"], ["both", "ikkalasi"], ["off", "o'chiq"]] },
     { t: "view", k: "heat", n: "Natijada xatolar xaritasi", d: "Test tugagach qaysi tugmalarda ko'p xato qilganingiz klaviaturada ko'rsatiladi.", v: ONOFF },
     { t: "view", k: "focus", n: "Diqqat rejimi", d: "Yozish paytida menyu va pastki qism yashiriladi.", v: ONOFF },
-    { t: "sound", k: "sound", n: "Klaviatura ovozi", v: [["off", "o'chiq"], ["click", "klik"], ["beep", "signal"], ["type", "yozuv mashinasi"], ["pop", "pufak"]] },
-    { t: "sound", k: "vol", n: "Ovoz balandligi", v: [[0.3, "past"], [0.6, "o'rta"], [1, "baland"]] },
-    { t: "sound", k: "errSound", n: "Xato ovozi", d: "Xato harf yozilganda alohida past ovoz chiqadi.", v: ONOFF }
+    { t: "sound", k: "sound", n: "Klaviatura ovozi", d: "Har bir tugma bosilganda chiqadigan ovoz. Bo'shliq biroz pastroq eshitiladi.", v: [["off", "o'chiq"], ["click", "klik"], ["mech", "mexanik"], ["type", "yozuv mashinasi"], ["beep", "signal"], ["pop", "pufak"], ["drop", "tomchi"], ["note", "musiqa"], ["retro", "retro"]] },
+    { t: "sound", k: "vol", n: "Ovoz balandligi", v: [[0.15, "juda past"], [0.3, "past"], [0.6, "o'rta"], [1, "baland"]] },
+    { t: "sound", k: "errSound", n: "Xato ovozi", d: "Xato harf yozilganda klaviatura ovozi o'rniga shu ovoz chiqadi.", v: [["off", "o'chiq"], ["low", "past"], ["thud", "zarba"], ["buzz", "g'uvillash"]] },
+    { t: "sound", k: "sfx", n: "Voqea ovozlari", d: "Test boshlanganda va tugaganda, yangi rekordda va test to'xtatilganda qisqa ohang chalinadi.", v: ONOFF },
+    { t: "sound", k: "tickSound", n: "Oxirgi soniyalar", d: "Vaqt rejimida oxirgi 5 soniyada har soniyada chiqillaydi.", v: ONOFF }
   ];
   const D = {
     mode: "time", n: 30, lang: "en", punc: false, num: false, apos: false, quoteLen: "all", shuffle: false,
     difficulty: "normal", stopOnError: "off", confidence: "off", blind: false, minWpm: 0, minAcc: 0, restartKey: "both", caps: true,
     skin: "", font: "JetBrains Mono", size: "m", lines: 3, caret: "line", smooth: true, hl: "letter",
     showTimer: true, showBar: true, showWpm: true, showAcc: true, focus: true, kb: "next", heat: true,
-    sound: "off", vol: 0.6, errSound: false
+    sound: "off", vol: 0.6, errSound: "off", sfx: true, tickSound: false
   };
   const SKINS = [
     { id: "", name: "tizim bo'yicha", a: "#fafaf7", b: "#111214" },
@@ -82,6 +84,7 @@
   function sanitize(src) {
     const out = Object.assign({}, D);
     if (!src || typeof src !== "object") return out;
+    if (typeof src.errSound === "boolean") src = Object.assign({}, src, { errSound: src.errSound ? "low" : "off" });
     for (const k of Object.keys(D)) {
       if (!(k in src)) continue;
       const o = OPTS.find((x) => x.k === k), v = src[k];
@@ -202,17 +205,18 @@
     if (actx.state === "suspended") actx.resume();
     return actx;
   }
-  function tone(type, f1, f2, dur, gain) {
-    const a = ctx(), o = a.createOscillator(), g = a.createGain(), t = a.currentTime;
+  function tone(type, f1, f2, dur, gain, delay) {
+    const a = ctx(), o = a.createOscillator(), g = a.createGain(), t = a.currentTime + (delay || 0);
     o.type = type;
     o.frequency.setValueAtTime(f1, t);
     if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
-    g.gain.setValueAtTime(gain * S.vol, t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gain * S.vol, t + 0.004);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g).connect(a.destination);
     o.start(t); o.stop(t + dur + 0.02);
   }
-  function burst() {
+  function burst(freq, q, gain, kind) {
     const a = ctx(), t = a.currentTime;
     if (!noise) {
       noise = a.createBuffer(1, a.sampleRate * 0.05, a.sampleRate);
@@ -220,20 +224,56 @@
       for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3;
     }
     const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
-    s.buffer = noise; f.type = "bandpass"; f.frequency.value = 1800 + Math.random() * 600; f.Q.value = 1.2;
-    g.gain.value = 0.5 * S.vol;
+    s.buffer = noise; f.type = kind || "bandpass"; f.frequency.value = freq; f.Q.value = q;
+    g.gain.value = gain * S.vol;
     s.connect(f).connect(g).connect(a.destination);
     s.start(t);
   }
-  function beep(ok, force) {
+  /* musiqa rejimi uchun pentatonik notalar: ketma-ket yurib, kuy kabi eshitiladi */
+  const PENTA = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51];
+  let noteI = 3;
+  function keySound(k, space) {
+    const low = space ? 0.72 : 1;
+    if (k === "click") tone("triangle", (900 + Math.random() * 200) * low, 0, 0.03, 0.07);
+    else if (k === "mech") { burst((space ? 380 : 520) + Math.random() * 120, 0.9, 0.9, "lowpass"); tone("triangle", (space ? 110 : 150) + Math.random() * 20, 70, 0.05, 0.09); }
+    else if (k === "type") { burst((1800 + Math.random() * 600) * low, 1.2, 0.5); if (space) tone("sine", 2600, 0, 0.05, 0.025, 0.012); }
+    else if (k === "beep") tone("sine", 620 * low, 0, 0.06, 0.08);
+    else if (k === "pop") tone("sine", 900 * low, 220, 0.07, 0.1);
+    else if (k === "drop") tone("sine", 380 * low + Math.random() * 60, 1300 * low, 0.07, 0.11);
+    else if (k === "note") {
+      noteI = Math.max(0, Math.min(PENTA.length - 1, noteI + [-2, -1, 1, 1, 2][Math.floor(Math.random() * 5)]));
+      const fr = space ? PENTA[0] / 2 : PENTA[noteI];
+      tone("sine", fr, 0, 0.22, 0.07); tone("triangle", fr * 2, 0, 0.08, 0.015);
+    }
+    else if (k === "retro") tone("square", (space ? 330 : 660 + Math.floor(Math.random() * 3) * 110), 0, 0.04, 0.035);
+  }
+  function errTone(k) {
+    if (k === "low") tone("square", 180, 0, 0.09, 0.05);
+    else if (k === "thud") { tone("sine", 140, 55, 0.12, 0.22); burst(300, 0.8, 0.5, "lowpass"); }
+    else if (k === "buzz") { tone("sawtooth", 110, 0, 0.13, 0.05); tone("sawtooth", 116, 0, 0.13, 0.04); }
+  }
+  function beep(ok, force, space) {
     try {
-      if (!ok && S.errSound) return tone("square", 180, 0, 0.09, 0.05);
-      const k = force || S.sound;
-      if (k === "click") tone("triangle", 900 + Math.random() * 200, 0, 0.03, 0.07);
-      else if (k === "beep") tone("sine", 620, 0, 0.06, 0.08);
-      else if (k === "type") burst();
-      else if (k === "pop") tone("sine", 900, 220, 0.07, 0.1);
+      if (!ok && S.errSound !== "off") return errTone(S.errSound);
+      keySound(force || S.sound, space);
     } catch (e) { /* ovoz yo'q */ }
+  }
+  /* voqea ohanglari */
+  const MELODY = {
+    start: [[659.25, 0, 0.09], [987.77, 0.07, 0.14]],
+    finish: [[523.25, 0, 0.14], [659.25, 0.1, 0.14], [783.99, 0.2, 0.28]],
+    pb: [[523.25, 0, 0.12], [659.25, 0.09, 0.12], [783.99, 0.18, 0.12], [1046.5, 0.27, 0.16], [783.99, 0.42, 0.1], [1046.5, 0.5, 0.42]],
+    fail: [[392, 0, 0.18], [349.23, 0.16, 0.18], [261.63, 0.32, 0.42]]
+  };
+  function sfx(name, force) {
+    if (!force && !S.sfx) return;
+    try {
+      const wave = name === "fail" ? "triangle" : "sine";
+      for (const [fr, at, dur] of MELODY[name]) { tone(wave, fr, 0, dur, 0.09, at); tone("triangle", fr * 2, 0, dur * 0.6, 0.012, at); }
+    } catch (e) { /* ovoz yo'q */ }
+  }
+  function tickTone(last) {
+    try { tone("sine", last ? 1320 : 1760, 0, 0.05, last ? 0.12 : 0.07); } catch (e) { /* */ }
   }
 
   /* ---------- test jarayoni ---------- */
@@ -265,6 +305,7 @@
     t0 = performance.now();
     caret.classList.remove("idle");
     if (S.focus) document.body.classList.add("typing");
+    sfx("start");
     timer = setInterval(tick, 1000);
     setLive();
   }
@@ -277,10 +318,11 @@
     $("lwpm").textContent = w + " wpm";
     setLive();
     if (run === "time" && s >= S.n) return finish();
+    if (run === "time" && S.tickSound && S.n - s <= 5) tickTone(S.n - s === 1);
     if (s >= 3 && S.minWpm && w < S.minWpm) return finish(`Tezlik ${S.minWpm} wpm dan pastga tushdi`);
     if (s >= 3 && S.minAcc && acc < S.minAcc) return finish(`Aniqlik ${S.minAcc}% dan pastga tushdi`);
   }
-  function key(ok) { if (ok) okK++; else { badK++; secErr++; } secKeys++; beep(ok); }
+  function key(ok, space) { if (ok) okK++; else { badK++; secErr++; } secKeys++; beep(ok, null, space); }
   function onChar(c) {
     if (APOS_LIKE.includes(c)) c = "'";
     if (done) return;
@@ -291,8 +333,8 @@
       // bo'shliq faqat so'z tugamasdan bosilsa xato hisoblanadi (harf xatolari o'z tugmasiga yoziladi)
       const early = typed[wi].length < words[wi].length;
       stat(" ", !early); flash(" ", right);
-      if (!right && S.stopOnError === "word") { key(false); return; }
-      key(right);
+      if (!right && S.stopOnError === "word") { key(false, true); return; }
+      key(right, true);
       if (!right && S.difficulty === "expert") { wi++; typed[wi] = ""; return finish("Ekspert rejimi: xato so'z yuborildi"); }
       wi++; typed[wi] = "";
       renderWord(wi - 1); renderWord(wi);
@@ -357,6 +399,7 @@
     const bk = "tz-best-" + bestKey(), prev = store(bk) || 0, isPb = canPb && wpm > prev && acc >= 75 && sec >= 5;
     if (isPb) store(bk, wpm);
     $("pb").style.display = isPb ? "inline-block" : "none";
+    sfx(reason ? "fail" : isPb ? "pb" : "finish");
 
     renderHeat();
     const m = St.mistakes(words, typed, wi, 30);
@@ -847,7 +890,9 @@
       S[o.k] = o.v[+b.dataset.i][0];
       apply(); renderSettings();
       if (o.k === "sound" || o.k === "vol") beep(true, S.sound === "off" ? "click" : S.sound);
-      if (o.k === "errSound" && S.errSound) beep(false);
+      if (o.k === "errSound" && S.errSound !== "off") beep(false);
+      if (o.k === "sfx" && S.sfx) sfx("finish", true);
+      if (o.k === "tickSound" && S.tickSound) { tickTone(false); setTimeout(() => tickTone(true), 350); }
       $(b.id) && $(b.id).focus();
       return;
     }
