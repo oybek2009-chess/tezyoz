@@ -10,6 +10,12 @@
   /* ---------- tillar ---------- */
   const WORDS = Object.assign({}, BASE_WORDS, { uzc: BASE_WORDS.uz.map(Tx.translitUz) });
   const QUOTES = Object.assign({}, BASE_QUOTES, { uzc: BASE_QUOTES.uz.map(Tx.translitUz) });
+  /* apostrofsiz o'zbekcha: o'zbek → ozbek, g'alaba → galaba */
+  const stripApos = (s) => s.replace(/['‘’ʻʼ`]/g, "");
+  const UZ_PLAIN = { words: BASE_WORDS.uz.map(stripApos), quotes: BASE_QUOTES.uz.map(stripApos) };
+  const wordList = () => (S.lang === "uz" && !S.apos ? UZ_PLAIN.words : WORDS[S.lang]);
+  const quoteList = () => (S.lang === "uz" && !S.apos ? UZ_PLAIN.quotes : QUOTES[S.lang]);
+  const APOS_LIKE = "‘’ʻʼ`";
 
   /* ---------- saqlash ---------- */
   const store = (k, v) => {
@@ -32,6 +38,7 @@
     { t: "test", k: "minWpm", n: "Minimal tezlik (wpm)", d: "Tezlik shundan pastga tushsa, 3 soniyadan keyin test to'xtaydi. 0 — o'chiq.", num: [0, 300] },
     { t: "test", k: "minAcc", n: "Minimal aniqlik (%)", d: "Aniqlik shundan pastga tushsa, 3 soniyadan keyin test to'xtaydi. 0 — o'chiq.", num: [0, 100] },
     { t: "test", k: "restartKey", n: "Tez qayta boshlash tugmasi", v: [["both", "Tab+Enter va Esc"], ["tab", "Tab+Enter"], ["esc", "Esc"]] },
+    { t: "test", k: "apos", n: "O'zbekchada o' va g' belgisi (')", d: "O'chiq bo'lsa, o'zbekcha so'zlar apostrofsiz beriladi: o'zbek → ozbek, g'alaba → galaba. Yoqiq bo'lsa, ' o'rniga ‘ ’ ʻ ʼ yoki ` belgilarining istalganini yozish mumkin.", v: ONOFF },
     { t: "test", k: "caps", n: "Caps Lock ogohlantirishi", v: ONOFF },
     { t: "view", k: "skin", n: "Rang mavzusi", skin: true },
     { t: "view", k: "font", n: "Shrift", v: [["JetBrains Mono", "JetBrains Mono"], ["Roboto Mono", "Roboto Mono"], ["Fira Code", "Fira Code"], ["IBM Plex Mono", "IBM Plex Mono"], ["Source Code Pro", "Source Code Pro"], ["Ubuntu Mono", "Ubuntu Mono"], ["Space Grotesk", "Space Grotesk"]] },
@@ -52,7 +59,7 @@
     { t: "sound", k: "errSound", n: "Xato ovozi", d: "Xato harf yozilganda alohida past ovoz chiqadi.", v: ONOFF }
   ];
   const D = {
-    mode: "time", n: 30, lang: "en", punc: false, num: false, quoteLen: "all", shuffle: false,
+    mode: "time", n: 30, lang: "en", punc: false, num: false, apos: false, quoteLen: "all", shuffle: false,
     difficulty: "normal", stopOnError: "off", confidence: "off", blind: false, minWpm: 0, minAcc: 0, restartKey: "both", caps: true,
     skin: "", font: "JetBrains Mono", size: "m", lines: 3, caret: "line", smooth: true, hl: "letter",
     showTimer: true, showBar: true, showWpm: true, showAcc: true, focus: true, kb: "next", heat: true,
@@ -103,7 +110,7 @@
   const rnd = (a) => a[Math.floor(Math.random() * a.length)];
   const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   function gen(n) {
-    const list = WORDS[S.lang], out = [];
+    const list = wordList(), out = [];
     let cap = S.punc, prev = "";
     for (let i = 0; i < n; i++) {
       let w = rnd(list);
@@ -131,8 +138,8 @@
   }
   function freshWords() {
     if (S.mode === "quote") {
-      const pool = Tx.byLength(QUOTES[S.lang], S.quoteLen);
-      return rnd(pool.length ? pool : QUOTES[S.lang]).split(" ");
+      const pool = Tx.byLength(quoteList(), S.quoteLen);
+      return rnd(pool.length ? pool : quoteList()).split(" ");
     }
     if (S.mode === "custom") {
       const w = Tx.splitText(customText);
@@ -275,6 +282,7 @@
   }
   function key(ok) { if (ok) okK++; else { badK++; secErr++; } secKeys++; beep(ok); }
   function onChar(c) {
+    if (APOS_LIKE.includes(c)) c = "'";
     if (done) return;
     if (!started) start();
     if (c === " ") {
@@ -365,6 +373,7 @@
 
     lastResult = `Tezyoz: ${wpm} wpm, ${acc}% aniqlik (${label})`;
     showBest();
+    prepSend({ wpm, raw, acc, cons, sec, reason });
     main.classList.add("fin");
     draw();
     $("again").focus();
@@ -376,9 +385,10 @@
     const base = S.mode === "time" ? `vaqt ${S.n}s` : S.mode === "words" ? `${S.n} so'z` : "maqol";
     const ex = S.mode === "quote" ? [] : [S.punc ? "belgilar" : "", S.num ? "raqamlar" : ""].filter(Boolean);
     const diff = S.difficulty !== "normal" ? [S.difficulty === "expert" ? "ekspert" : "usta"] : [];
-    return [base, LANGS[S.lang], ...ex, ...diff].join(" · ");
+    const ap = S.lang === "uz" && S.apos && S.mode !== "custom" ? ["o' g'"] : [];
+    return [base, LANGS[S.lang], ...ex, ...ap, ...diff].join(" · ");
   }
-  function bestKey() { return [S.mode, S.mode === "quote" ? S.quoteLen : S.n, S.lang, S.punc ? 1 : 0, S.num ? 1 : 0, S.difficulty].join("-"); }
+  function bestKey() { return [S.mode, S.mode === "quote" ? S.quoteLen : S.n, S.lang, S.punc ? 1 : 0, S.num ? 1 : 0, S.difficulty].join("-") + (S.lang === "uz" && S.apos ? "-apos" : ""); }
   function showBest() {
     if (S.mode === "custom") { $("best").textContent = "O'z matningiz bilan mashq"; return; }
     const b = store("tz-best-" + bestKey());
@@ -391,6 +401,105 @@
     const fmt = (d) => { const x = new Date(d); return `${p(x.getDate())}.${p(x.getMonth() + 1)} ${p(x.getHours())}:${p(x.getMinutes())}`; };
     $("hist").tBodies[0].innerHTML = h.slice(0, 10).map((r) => `<tr><td>${fmt(r.d)}</td><td>${escS(r.t)}</td><td>${+r.wpm}</td><td>${+r.acc}%</td></tr>`).join("");
   }
+
+  /* ---------- reyting ---------- */
+  const Bd = window.TZBoard, board = Bd.create(window.TZConfig, store);
+  const LNAMES = { en: "English", uz: "O'zbekcha", uzc: "Ўзбекча", ru: "Русский" };
+  const pad = (x) => String(x).padStart(2, "0");
+  const fmtDay = (d) => { const x = new Date(d); return `${pad(x.getDate())}.${pad(x.getMonth() + 1)}.${x.getFullYear()}`; };
+  let pending = null;
+  function prepSend(r) {
+    let why = "";
+    if (r.reason) why = "To'xtatilgan test reytingga kirmaydi.";
+    else if (practice) why = "Mashq natijasi reytingga kirmaydi.";
+    else if (S.mode === "quote" || S.mode === "custom") why = "Reyting faqat vaqt va so'zlar rejimlari uchun.";
+    else if (!Bd.MODES[S.mode].includes(S.n)) why = "Reyting faqat standart qiymatlar uchun (masalan 15, 30, 60, 120 soniya).";
+    else if (r.acc < 75) why = "Reytingga kirish uchun aniqlik kamida 75% bo'lishi kerak.";
+    else if (r.sec < 5 || r.wpm > 350) why = "Bu natija reytingga kirmaydi.";
+    pending = why ? null : { wpm: r.wpm, raw: r.raw, acc: r.acc, cons: r.cons, mode: S.mode, n: S.n, lang: S.lang, punc: S.punc, num: S.num };
+    $("lb-send").hidden = !pending;
+    $("lb-why").hidden = !why;
+    $("lb-why").textContent = why;
+    $("lb-name").value = store("tz-name") || "";
+    $("lb-msg").textContent = "";
+    $("lb-go").disabled = false;
+  }
+  $("lb-f").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    if (!pending) return;
+    const name = Bd.cleanName($("lb-name").value);
+    if (!name) { $("lb-msg").textContent = "Ism 2 dan 20 tagacha belgidan iborat bo'lsin."; return; }
+    store("tz-name", name);
+    const e = Object.assign({}, pending, { name });
+    $("lb-go").disabled = true;
+    $("lb-msg").textContent = "yuborilmoqda…";
+    try {
+      await board.submit(e);
+      pending = null;
+      const list = await board.list(Object.assign({ period: "all" }, e));
+      const pos = list.findIndex((x) => String(x.name).toLowerCase() === name.toLowerCase()) + 1;
+      $("lb-msg").textContent = pos ? `Qo'shildi ✓ Bu turdagi reytingda ${pos}-o'rindasiz.` : "Qo'shildi ✓";
+    } catch (er) {
+      $("lb-msg").textContent = "Yuborib bo'lmadi. Internetni tekshirib, qayta urinib ko'ring.";
+      $("lb-go").disabled = false;
+    }
+  });
+
+  const LB = { mode: "time", n: 30, lang: "en", punc: false, num: false, period: "all" };
+  let lbReq = 0;
+  function lbFilters() {
+    const seg = (k, opts) => `<div class="seg">${opts.map(([v, l]) => {
+      const on = k === "x" ? LB[v] : String(LB[k]) === String(v);
+      return `<button type="button" id="lb-${k}-${v}" data-lb="${k}" data-v="${v}" class="${on ? "on" : ""}" aria-pressed="${!!on}">${escS(l)}</button>`;
+    }).join("")}</div>`;
+    $("lb-fil").innerHTML =
+      seg("mode", [["time", "vaqt"], ["words", "so'zlar"]]) +
+      seg("n", Bd.MODES[LB.mode].map((n) => [n, LB.mode === "time" ? n + "s" : n])) +
+      seg("lang", Object.entries(LNAMES)) +
+      seg("x", [["punc", "tinish belgilari"], ["num", "raqamlar"]]) +
+      seg("period", [["day", "bugun"], ["week", "hafta"], ["all", "hamma vaqt"]]);
+  }
+  async function loadBoard() {
+    lbFilters();
+    $("lb-src").textContent = board.online
+      ? "Umumiy onlayn reyting. Har bir o'yinchining eng yaxshi natijasi ko'rsatiladi."
+      : "Mahalliy reyting: natijalar faqat shu brauzerda saqlanadi. Umumiy onlayn reyting hali ulanmagan.";
+    const id = ++lbReq;
+    $("lb-body").innerHTML = '<p class="note">yuklanmoqda…</p>';
+    try {
+      const rows = await board.list(LB);
+      if (id !== lbReq) return;
+      const me = String(store("tz-name") || "").toLowerCase();
+      $("lb-body").innerHTML = rows.length
+        ? `<div class="scroll"><table class="board"><thead><tr><th>#</th><th>ism</th><th>wpm</th><th>aniqlik</th><th>sana</th></tr></thead><tbody>${rows.map((r, i) =>
+            `<tr class="${String(r.name).toLowerCase() === me ? "me" : ""}"><td>${i + 1}</td><td>${escS(r.name)}</td><td>${+r.wpm}</td><td>${+r.acc}%</td><td>${fmtDay(r.created_at)}</td></tr>`).join("")}</tbody></table></div>`
+        : "<p class=\"note\">Bu turda hali natija yo'q. Birinchi bo'ling!</p>";
+    } catch (er) {
+      if (id === lbReq) $("lb-body").innerHTML = "<p class=\"note\">Reytingni yuklab bo'lmadi. Internetni tekshiring.</p>";
+    }
+  }
+  function openBoard() {
+    if (Bd.MODES[S.mode]) { LB.mode = S.mode; if (Bd.MODES[S.mode].includes(S.n)) LB.n = S.n; }
+    if (!Bd.MODES[LB.mode].includes(LB.n)) LB.n = Bd.MODES[LB.mode][1];
+    LB.lang = S.lang; LB.punc = S.punc; LB.num = S.num;
+    $("lb").showModal();
+    loadBoard();
+  }
+  $("open-lb").addEventListener("click", openBoard);
+  $("open-lb2").addEventListener("click", openBoard);
+  $("close-lb").addEventListener("click", () => $("lb").close());
+  $("lb").addEventListener("close", () => { if (!done) focusIn(); });
+  $("lb").addEventListener("click", (e) => {
+    if (e.target === $("lb")) return $("lb").close();
+    const b = e.target.closest("button[data-lb]");
+    if (!b) return;
+    const k = b.dataset.lb, v = b.dataset.v;
+    if (k === "x") LB[v] = !LB[v];
+    else if (k === "n") LB.n = +v;
+    else LB[k] = v;
+    if (!Bd.MODES[LB.mode].includes(LB.n)) LB.n = Bd.MODES[LB.mode][1];
+    loadBoard();
+  });
 
   /* ---------- klaviatura ---------- */
   function layoutId() {
@@ -592,6 +701,7 @@
     }
     const plain = S.mode === "time" || S.mode === "words";
     $("g-extra").hidden = $("sep-extra").hidden = !plain;
+    $("b-apos").hidden = S.lang !== "uz";
     $("g-lang").hidden = $("sep-lang").hidden = S.mode === "custom";
     document.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("on", b.dataset.mode === S.mode));
     document.querySelectorAll("[data-lang]").forEach((b) => b.classList.toggle("on", b.dataset.lang === S.lang));

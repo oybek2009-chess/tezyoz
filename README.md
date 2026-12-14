@@ -14,6 +14,8 @@ Hech qanday kutubxona va yig'ish (build) bosqichi yo'q: oddiy HTML, CSS va JavaS
 - **Xato so'zlar** ro'yxati, **"shu so'zlarni takrorlash"** va **"xato so'zlarni mashq qilish"** tugmalari
 - **Ekrandagi klaviatura:** keyingi bosiladigan tugma (kerak bo'lsa Shift bilan) yonadi, bosilgan tugma yashil yoki qizil bo'ladi; QWERTY, ЙЦУКЕН va o'zbek kirill joylashuvlari
 - **Xatolar xaritasi:** natijada qaysi tugmalarda ko'p xato qilganingiz klaviaturada rang bilan ko'rsatiladi va eng qiyin 5 ta tugma sanaladi
+- **Reyting jadvali:** har bir test turi bo'yicha o'yinchilar tezligi; bugun, hafta va hamma vaqt kesimida (onlayn yoki shu brauzerda)
+- **Apostrofsiz o'zbekcha:** `o'` va `g'` belgisini topish qiyin bo'lsa, so'zlar apostrofsiz beriladi (`ozbek`, `galaba`). Yoqilganda `'` o'rniga `‘ ’ ʻ ʼ` va `` ` `` ham qabul qilinadi
 - **Rekordlar** va **so'nggi natijalar tarixi** (brauzerda saqlanadi)
 - **10 ta rang mavzusi:** tizim bo'yicha, kun, tun, qum, dengiz, olcha, o'rmon, siyoh, kofe, muz
 - Telefon va planshetda ham ishlaydi
@@ -57,6 +59,28 @@ npm test
 2. **Source:** `Deploy from a branch`, **Branch:** `main`, papka: `/ (root)`.
 3. Bir necha daqiqadan keyin sayt `https://<foydalanuvchi>.github.io/<repo>/` manzilida ochiladi.
 
+## Onlayn reyting (Supabase)
+
+Sozlanmagan bo'lsa, reyting faqat shu brauzerda saqlanadi. Hamma uchun umumiy reyting qilish uchun:
+
+1. [supabase.com](https://supabase.com) da bepul akkaunt va yangi loyiha (project) oching.
+2. Loyihada **SQL Editor** bo'limiga kiring, [`supabase/schema.sql`](supabase/schema.sql) faylidagi matnni qo'yib, **Run** tugmasini bosing.
+3. **Project Settings → API** bo'limidan **Project URL** va **anon public** kalitini nusxalang.
+4. Ularni [`js/config.js`](js/config.js) fayliga yozing:
+
+   ```js
+   window.TZConfig = {
+     supabaseUrl: "https://xxxxxxxx.supabase.co",
+     supabaseKey: "eyJhbGciOi..." // anon public kaliti
+   };
+   ```
+
+5. Commit qilib, GitHub'ga push qiling.
+
+`anon` kaliti ochiq kalit, uni saytga qo'yish xavfsiz: bazadagi qoidalar faqat o'qish va yangi natija qo'shishga ruxsat beradi. `service_role` kalitini hech qachon saytga qo'ymang.
+
+Eslatma: sayt brauzerda ishlagani uchun reytingni aldashdan to'liq himoya yo'q. Baza faqat aqlga sig'maydigan natijalarni (masalan 350 wpm dan yuqori) qaytaradi. Keraksiz yozuvlarni Supabase panelidagi **Table Editor** orqali o'chirish mumkin.
+
 ## Tuzilma
 
 ```
@@ -65,6 +89,9 @@ css/style.css         uslublar va rang mavzulari
 js/words.js           so'zlar va maqollar
 js/text.js            kirillga o'girish va matn yordamchilari
 js/keyboard.js        klaviatura joylashuvlari
+js/board.js           reyting jadvali (Supabase yoki brauzer)
+js/config.js          onlayn reyting sozlamalari
+supabase/schema.sql   reyting uchun baza sxemasi
 js/stats.js           WPM, aniqlik va boshqa hisoblar
 js/app.js             test mantig'i va interfeys
 tests/                unit testlar

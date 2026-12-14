@@ -197,3 +197,23 @@ dialog form .row { justify-content: flex-end; margin-top: 8px; }
 }
 @media (pointer: coarse) and (max-width: 900px) { #kb { display: none; } }
 @media (prefers-reduced-motion: reduce) { .k { transition: none; } }
+
+/* ---------- reyting ---------- */
+.note { font-size: 15px; color: var(--mute); margin: 12px 0 0; }
+#lb-send { border-top: 1px solid var(--line); margin-top: 28px; }
+.lbf label { display: block; font-size: 14px; color: var(--mute); margin-bottom: 8px; }
+.lbr { display: flex; flex-wrap: wrap; gap: 8px; }
+#lb-name { font: 16px "JetBrains Mono", monospace; color: var(--ink); background: var(--soft); border: 1px solid var(--line); border-radius: 10px; padding: 0 12px; min-height: 44px; flex: 1 1 200px; max-width: 320px; }
+#lb-name:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
+.lbf .msg { margin: 10px 0 0; min-height: 1.4em; }
+#lb { display: none; flex-direction: column; overflow: hidden; }
+#lb[open] { display: flex; }
+#lb-fil { display: flex; flex-wrap: wrap; gap: 8px 14px; padding: 6px 22px 4px; }
+#lb-src { padding: 0 22px; margin: 6px 0 10px; font-size: 14px; }
+#lb-body { overflow-y: auto; padding: 0 22px 22px; }
+#lb-body .note { margin: 20px 0; text-align: center; }
+table.board td:first-child { color: var(--mute); width: 3em; }
+table.board td:nth-child(2) { font-family: "Space Grotesk", sans-serif; font-weight: 500; }
+table.board td:nth-child(3) { color: var(--acc); font-weight: 600; }
+table.board tbody tr:nth-child(-n+3) td:first-child { color: var(--acc); font-weight: 700; }
+table.board tr.me td { background: color-mix(in srgb, var(--acc) 12%, transparent); }
