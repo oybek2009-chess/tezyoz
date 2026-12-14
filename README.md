@@ -61,23 +61,23 @@ npm test
 
 ## Onlayn reyting (Supabase)
 
-Sozlanmagan bo'lsa, reyting faqat shu brauzerda saqlanadi. Hamma uchun umumiy reyting qilish uchun:
+Sayt Supabase'ga ulangan va reyting umumiy. Agar o'z nusxangizni (fork) qilsangiz, `js/config.js` ni bo'shatsangiz reyting faqat brauzerda saqlanadi. O'z bazangizni ulash uchun:
 
 1. [supabase.com](https://supabase.com) da bepul akkaunt va yangi loyiha (project) oching.
 2. Loyihada **SQL Editor** bo'limiga kiring, [`supabase/schema.sql`](supabase/schema.sql) faylidagi matnni qo'yib, **Run** tugmasini bosing.
-3. **Project Settings → API** bo'limidan **Project URL** va **anon public** kalitini nusxalang.
+3. **Project Settings → API Keys** bo'limidan **Publishable key** (`sb_publishable_...`) ni, loyiha bosh sahifasidan **Project URL** ni nusxalang.
 4. Ularni [`js/config.js`](js/config.js) fayliga yozing:
 
    ```js
    window.TZConfig = {
      supabaseUrl: "https://xxxxxxxx.supabase.co",
-     supabaseKey: "eyJhbGciOi..." // anon public kaliti
+     supabaseKey: "sb_publishable_..." // ochiq (publishable) kalit
    };
    ```
 
 5. Commit qilib, GitHub'ga push qiling.
 
-`anon` kaliti ochiq kalit, uni saytga qo'yish xavfsiz: bazadagi qoidalar faqat o'qish va yangi natija qo'shishga ruxsat beradi. `service_role` kalitini hech qachon saytga qo'ymang.
+Publishable (yoki eski `anon`) kaliti ochiq kalit, uni saytga qo'yish xavfsiz: bazadagi qoidalar faqat o'qish va yangi natija qo'shishga ruxsat beradi. `secret` yoki `service_role` kalitini hech qachon saytga qo'ymang.
 
 Eslatma: sayt brauzerda ishlagani uchun reytingni aldashdan to'liq himoya yo'q. Baza faqat aqlga sig'maydigan natijalarni (masalan 350 wpm dan yuqori) qaytaradi. Keraksiz yozuvlarni Supabase panelidagi **Table Editor** orqali o'chirish mumkin.
 
