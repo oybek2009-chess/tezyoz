@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tezyoz — yozish tezligi testi</title>
+<meta name="claude:search" content="Tezyoz is a minimalist typing speed test. You type English or Uzbek words, or proverbs, against a timer or a word count and get WPM, raw speed, accuracy, consistency, a speed chart, mistyped words and a history. Monospace words, a smooth caret and several colour themes. Similar to keyboard typing trainers.">
+<meta name="description" content="Tezyoz — o'zbek va ingliz tillarida yozish tezligini o'lchaydigan minimalistik test. WPM, aniqlik, grafik va natijalar tarixi.">
+<meta name="theme-color" content="#ff6a1a">
+<meta property="og:title" content="Tezyoz — yozish tezligi testi">
+<meta property="og:description" content="O'zbek va ingliz tillarida yozish tezligingizni tekshiring.">
+<meta property="og:type" content="website">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<script>try{var s=localStorage.getItem("tz-skin");if(s)document.documentElement.dataset.skin=JSON.parse(s)}catch(e){}</script>
+</head>
+<body>
+<header>
+  <a class="logo" href="./" aria-label="Tezyoz bosh sahifa"><b>t</b>tezyoz</a>
+  <div class="best" id="best">Rekord: <strong>—</strong></div>
+  <nav aria-label="Test sozlamalari">
+    <div class="grp" id="g-extra">
+      <button type="button" id="b-punc" data-k="punc" aria-pressed="false">tinish belgilari</button>
+      <button type="button" id="b-num" data-k="num" aria-pressed="false">raqamlar</button>
+    </div>
+    <span class="sep"></span>
+    <div class="grp" id="g-mode">
+      <button type="button" id="b-time" data-mode="time">vaqt</button>
+      <button type="button" id="b-words" data-mode="words">so'zlar</button>
+      <button type="button" id="b-quote" data-mode="quote">maqol</button>
+    </div>
+    <span class="sep" id="sep-n"></span>
+    <div class="grp" id="g-n"></div>
+    <span class="sep"></span>
+    <div class="grp" id="g-lang">
+      <button type="button" id="b-en" data-lang="en">English</button>
+      <button type="button" id="b-uz" data-lang="uz">O'zbekcha</button>
+    </div>
+  </nav>
+</header>
+
+<main id="main">
+  <section id="test" aria-label="Yozish testi">
+    <div id="live">
+      <span id="count">30</span>
+      <span id="lwpm"></span>
+      <span id="lacc"></span>
+      <span id="caps" hidden>Caps Lock yoqilgan</span>
+    </div>
+    <div id="box">
+      <input id="in" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text" aria-label="Yozish maydoni">
+      <div id="view"><div id="words" aria-hidden="true"></div></div>
+      <div id="blur">Davom ettirish uchun shu yerni bosing yoki istalgan tugmani bosing</div>
+    </div>
+    <div class="row">
+      <button type="button" class="ic" id="restart">↻ qayta boshlash</button>
+    </div>
+  </section>
+
+  <section id="res" aria-live="polite" aria-label="Natija">
+    <div class="top">
+      <div class="big">
+        <div><div class="lbl">wpm <span id="pb">yangi rekord</span></div><strong id="r-wpm">0</strong></div>
+        <div><div class="lbl">aniqlik</div><strong class="sm" id="r-acc">0%</strong></div>
+      </div>
+      <div class="chartw">
+        <svg id="chart" role="img" aria-label="Har soniyadagi tezlik grafigi"></svg>
+        <div class="lg"><span style="--c:var(--acc)">wpm</span><span style="--c:var(--mute)">xom tezlik</span><span style="--c:var(--err)">xatolar</span></div>
+      </div>
+    </div>
+    <div class="stats">
+      <div>test turi<strong id="r-type">—</strong></div>
+      <div>xom tezlik<strong id="r-raw">0</strong></div>
+      <div title="to'g'ri / xato / ortiqcha / tushib qolgan">belgilar<strong id="r-chars">0/0/0/0</strong></div>
+      <div>barqarorlik<strong id="r-cons">0%</strong></div>
+      <div>vaqt<strong id="r-time">0s</strong></div>
+    </div>
+    <div id="mist-w">
+      <h2>Xato yozilgan so'zlar</h2>
+      <div id="mist"></div>
+    </div>
+    <div class="row">
+      <button type="button" class="ic" id="again">↻ keyingi test</button>
+      <button type="button" class="ic" id="repeat">⟲ shu so'zlarni takrorlash</button>
+      <button type="button" class="ic" id="copy">natijani nusxalash</button>
+    </div>
+    <div id="hist-w">
+      <h2>So'nggi natijalar</h2>
+      <div class="scroll"><table id="hist"><thead><tr><th>sana</th><th>test</th><th>wpm</th><th>aniqlik</th></tr></thead><tbody></tbody></table></div>
+      <button type="button" class="link" id="clear">tarixni tozalash</button>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="keys"><kbd>Tab</kbd> + <kbd>Enter</kbd> yoki <kbd>Esc</kbd> — qayta boshlash · <kbd>Ctrl</kbd> + <kbd>Backspace</kbd> — so'zni o'chirish</div>
+  <div class="opts">
+    <button type="button" id="sound" aria-pressed="false">ovoz: o'chiq</button>
+    <div class="skins" id="skins" role="group" aria-label="Rang mavzusi"></div>
+  </div>
+</footer>
+
+<script src="js/words.js"></script>
+<script src="js/stats.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

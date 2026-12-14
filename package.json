@@ -1,0 +1,11 @@
+{
+  "name": "tezyoz",
+  "version": "1.0.0",
+  "description": "O'zbek va ingliz tillarida yozish tezligi testi",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/",
+    "start": "npx --yes serve ."
+  }
+}
