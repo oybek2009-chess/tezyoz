@@ -18,6 +18,7 @@ Hech qanday kutubxona va yig'ish (build) bosqichi yo'q: oddiy HTML, CSS va JavaS
 - **Apostrofsiz o'zbekcha:** `o'` va `g'` belgisini topish qiyin bo'lsa, so'zlar apostrofsiz beriladi (`ozbek`, `galaba`). Yoqilganda `'` o'rniga `‘ ’ ʻ ʼ` va `` ` `` ham qabul qilinadi
 - **Rekordlar** va **so'nggi natijalar tarixi** (brauzerda saqlanadi)
 - **10 ta rang mavzusi:** tizim bo'yicha, kun, tun, qum, dengiz, olcha, o'rmon, siyoh, kofe, muz
+- **Kunduzgi / tungi rejim:** tepadagi ☀/☾ tugmasi bilan bir bosishda almashadi
 - **Telefon uchun moslashgan:** ixcham menyu, bosib boshlash, yozishda faqat matn qoladi, sozlamalar va reyting pastdan chiqadigan oynada; telefon ekraniga ilova sifatida qo'shish mumkin
 
 ## Sozlamalar

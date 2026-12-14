@@ -633,6 +633,7 @@
     $("lacc").hidden = !S.showAcc;
     $("bar").hidden = !S.showBar;
     if (!S.caps) $("caps").hidden = true;
+    renderThemeBtn();
     if (!started) renderKb();
     store("tz-cfg", S);
     store("tz-skin", S.skin);
@@ -769,6 +770,29 @@
     if (S.mode === "custom" && !Tx.splitText(customText).length) S.mode = "time", S.n = 30;
     renderNav(); reset();
   });
+
+  /* ---------- kunduzgi / tungi rejim ---------- */
+  const DARK_SKINS = ["tun", "dengiz", "olcha", "kofe"];
+  const sysDark = window.matchMedia ? matchMedia("(prefers-color-scheme: dark)") : null;
+  const isDark = () => (S.skin ? DARK_SKINS.includes(S.skin) : !!(sysDark && sysDark.matches));
+  const SUN = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g></svg>';
+  const MOON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a8.5 8.5 0 1 0 11.1 11.1z" fill="currentColor"/></svg>';
+  function renderThemeBtn() {
+    const dark = isDark(), b = $("theme");
+    b.innerHTML = (dark ? SUN : MOON) + `<span class="t"> ${dark ? "kunduzgi" : "tungi"}</span>`;
+    b.setAttribute("aria-label", dark ? "Kunduzgi rejimga o'tish" : "Tungi rejimga o'tish");
+    b.title = dark ? "Kunduzgi rejim" : "Tungi rejim";
+  }
+  $("theme").addEventListener("click", () => {
+    S.skin = isDark() ? "kun" : "tun";
+    apply();
+    renderSkins($("skins"));
+    if (!done) focusIn();
+  });
+  if (sysDark) {
+    const onSys = () => { if (!S.skin) renderThemeBtn(); };
+    if (sysDark.addEventListener) sysDark.addEventListener("change", onSys); else if (sysDark.addListener) sysDark.addListener(onSys);
+  }
 
   /* ---------- rang mavzulari ---------- */
   function renderSkins(el) {
