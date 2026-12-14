@@ -346,7 +346,16 @@ body.st-open main, body.st-open header nav, body.st-open .best { display: none; 
 }
 
 /* ---------- o'rta ekranlar: tepa tugmalar faqat belgi bilan ---------- */
-@media (min-width: 601px) and (max-width: 960px) {
+@media (min-width: 601px) and (max-width: 1080px) {
   header .t { display: none; }
   #theme, #open-st, #open-lb, #open-set { min-width: 42px; padding: 0 11px; font-size: 16px; }
 }
+
+/* ---------- ovoz tugmasi ---------- */
+#snd { display: inline-flex; align-items: center; gap: 8px; }
+#snd svg { display: block; flex: none; }
+#snd.on { color: var(--ink); }
+
+/* ---------- oflayn belgisi ---------- */
+.offb { display: none; margin-left: 4px; align-self: center; font: 600 12px "Space Grotesk", sans-serif; letter-spacing: 0; color: var(--mute); border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; }
+body.offline .offb { display: inline-block; }

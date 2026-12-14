@@ -65,7 +65,7 @@
     difficulty: "normal", stopOnError: "off", confidence: "off", blind: false, minWpm: 0, minAcc: 0, restartKey: "both", caps: true,
     skin: "", font: "JetBrains Mono", size: "m", lines: 3, caret: "line", smooth: true, hl: "letter",
     showTimer: true, showBar: true, showWpm: true, showAcc: true, focus: true, kb: "next", heat: true,
-    sound: "off", vol: 0.6, errSound: "off", sfx: true, tickSound: false
+    sound: "click", soundPick: "click", vol: 0.6, errSound: "off", sfx: true, tickSound: false
   };
   const SKINS = [
     { id: "", name: "tizim bo'yicha", a: "#fafaf7", b: "#111214" },
@@ -94,6 +94,7 @@
       else if (k === "mode") { if (["time", "words", "quote", "custom"].includes(v)) out[k] = v; }
       else if (k === "lang") { if (WORDS[v]) out[k] = v; }
       else if (k === "quoteLen") { if (["all", "short", "medium", "long"].includes(v)) out[k] = v; }
+      else if (k === "soundPick") { if (v !== "off" && OPTS[OPTS.findIndex((x) => x.k === "sound")].v.some((p) => p[0] === v)) out[k] = v; }
       else if (k === "n") { const x = Math.round(+v); if (x >= 1 && x <= 10000) out[k] = x; }
       else if (typeof v === typeof D[k]) out[k] = v;
     }
@@ -482,6 +483,7 @@
     store("tz-name", name);
     const e = Object.assign({}, pending, { name });
     $("lb-go").disabled = true;
+    if (board.online && navigator.onLine === false) { $("lb-msg").textContent = "Internet yo'q. Internet ulangach shu tugmani qayta bosing — natijangiz saqlanib turibdi."; $("lb-go").disabled = false; return; }
     $("lb-msg").textContent = "yuborilmoqda…";
     try {
       await board.submit(e);
@@ -515,6 +517,7 @@
       ? "Umumiy onlayn reyting. Har bir o'yinchining eng yaxshi natijasi ko'rsatiladi."
       : "Mahalliy reyting: natijalar faqat shu brauzerda saqlanadi. Umumiy onlayn reyting hali ulanmagan.";
     const id = ++lbReq;
+    if (board.online && navigator.onLine === false) { $("lb-body").innerHTML = "<p class=\"note\">Internet yo'q. Onlayn reytingni ko'rish uchun internetga ulaning. Testlar va statistika internetsiz ham ishlaydi.</p>"; return; }
     $("lb-body").innerHTML = '<p class="note">yuklanmoqda…</p>';
     try {
       const rows = await board.list(LB);
@@ -646,7 +649,7 @@
       g += `<line x1="${p.l}" x2="${W - p.r}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${p.l - 8}" y="${y + 4}" text-anchor="end">${Math.round(v)}</text>`;
     }
     const step = Math.max(1, Math.ceil(d.length / 8));
-    d.forEach((h, i) => { if (i % step === 0 || i === d.length - 1) g += `<text x="${X(i)}" y="${H - 6}" text-anchor="middle">${h.s}</text>`; });
+    d.forEach((h, i) => { if (i % step === 0 || i === d.length - 1) g += `<text x="${X(i)}" y="${H - 6}" text-anchor="${i === d.length - 1 && d.length > 1 ? "end" : "middle"}">${h.s}</text>`; });
     const path = (k) => d.map((h, i) => (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(h[k]).toFixed(1)).join("");
     g += `<path d="${path("raw")}" fill="none" stroke="var(--mute)" stroke-width="2" stroke-linejoin="round"/>`;
     g += `<path d="${path("wpm")}" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linejoin="round"/>`;
@@ -684,6 +687,7 @@
     $("bar").hidden = !S.showBar;
     if (!S.caps) $("caps").hidden = true;
     renderThemeBtn();
+    renderSndBtn();
     if (!started) renderKb();
     store("tz-cfg", S);
     store("tz-skin", S.skin);
@@ -853,6 +857,25 @@
     renderNav(); reset();
   });
 
+  /* ---------- tez ovoz tugmasi ---------- */
+  const SND_ON = '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+  const SND_OFF = '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+  function renderSndBtn() {
+    const on = S.sound !== "off", b = $("snd");
+    const name = on ? (OPTS.find((x) => x.k === "sound").v.find((p) => p[0] === S.sound) || [, ""])[1] : "";
+    b.innerHTML = (on ? SND_ON : SND_OFF) + `<span>${on ? "ovoz: " + escS(name) : "ovoz o'chiq"}</span>`;
+    b.setAttribute("aria-pressed", String(on));
+    b.title = on ? "Klaviatura ovozini o'chirish" : "Klaviatura ovozini yoqish";
+    b.classList.toggle("on", on);
+  }
+  $("snd").addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (S.sound === "off") { S.sound = S.soundPick || "click"; beep(true); }
+    else { S.soundPick = S.sound; S.sound = "off"; }
+    apply();
+    if (!done) focusIn();
+  });
+
   /* ---------- kunduzgi / tungi rejim ---------- */
   const DARK_SKINS = ["tun", "dengiz", "olcha", "kofe"];
   const sysDark = window.matchMedia ? matchMedia("(prefers-color-scheme: dark)") : null;
@@ -928,6 +951,7 @@
       const o = OPTS.find((x) => x.k === b.dataset.opt);
       S[o.k] = o.v[+b.dataset.i][0];
       apply(); renderSettings();
+      if (o.k === "sound" && S.sound !== "off") S.soundPick = S.sound;
       if (o.k === "sound" || o.k === "vol") beep(true, S.sound === "off" ? "click" : S.sound);
       if (o.k === "errSound" && S.errSound !== "off") beep(false);
       if (o.k === "sfx" && S.sfx) sfx("finish", true);
@@ -1008,7 +1032,7 @@
     let g = "";
     for (let k = 0; k <= 4; k++) { const v = (top * k) / 4, y = Y(v); g += `<line x1="${p.l}" x2="${W - p.r}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${p.l - 8}" y="${y + 4}" text-anchor="end">${v}</text>`; }
     const step = Math.max(1, Math.ceil(d.length / 7));
-    d.forEach((r, i) => { if (i % step === 0 || i === d.length - 1) g += `<text x="${X(i)}" y="${H - 6}" text-anchor="middle">${i + 1}</text>`; });
+    d.forEach((r, i) => { if (i % step === 0 || i === d.length - 1) g += `<text x="${X(i)}" y="${H - 6}" text-anchor="${i === d.length - 1 && d.length > 1 ? "end" : "middle"}">${i + 1}</text>`; });
     const rr = d.length > 120 ? 1.6 : 3;
     d.forEach((r, i) => { g += `<circle cx="${X(i).toFixed(1)}" cy="${Y(r.wpm).toFixed(1)}" r="${rr}" fill="var(--mute)" opacity=".55"><title>${escS(r.t)}: ${r.wpm} wpm</title></circle>`; });
     if (d.length > 1) g += `<path d="${ma.map((v, i) => (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(v).toFixed(1)).join("")}" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`;
@@ -1121,4 +1145,23 @@
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (!started) place(); });
   reset();
   if (location.hash === "#statistika") openStats(false);
+
+  /* ---------- oflayn rejim ---------- */
+  function netState() { document.body.classList.toggle("offline", navigator.onLine === false); }
+  window.addEventListener("online", netState);
+  window.addEventListener("offline", netState);
+  netState();
+  if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("sw.js").then(() => navigator.serviceWorker.ready).then((reg) => {
+        /* birinchi ochilishda yuklangan barcha fayllar saqlanadi */
+        const urls = [location.href.split("#")[0]].concat(
+          performance.getEntriesByType("resource").map((r) => r.name)
+            .filter((u) => u.startsWith(location.origin) || /fonts\.(googleapis|gstatic)\.com/.test(u))
+        );
+        ["assets/icon-192.png", "assets/icon-512.png", "assets/icon-mask-512.png", "assets/icon-180.png", "manifest.webmanifest", "assets/favicon.svg"].forEach((p) => urls.push(new URL(p, location.href).href));
+        if (reg.active) reg.active.postMessage({ cache: [...new Set(urls)] });
+      }).catch(() => { /* oflayn rejim ishlamasa ham sayt ishlaydi */ });
+    });
+  }
 })();

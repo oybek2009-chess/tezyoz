@@ -18,6 +18,7 @@ Hech qanday kutubxona va yig'ish (build) bosqichi yo'q: oddiy HTML, CSS va JavaS
 - **Apostrofsiz o'zbekcha:** `o'` va `g'` belgisini topish qiyin bo'lsa, so'zlar apostrofsiz beriladi (`ozbek`, `galaba`). Yoqilganda `'` o'rniga `‘ ’ ʻ ʼ` va `` ` `` ham qabul qilinadi
 - **Rekordlar** va **so'nggi natijalar tarixi** (brauzerda saqlanadi)
 - **10 ta rang mavzusi:** tizim bo'yicha, kun, tun, qum, dengiz, olcha, o'rmon, siyoh, kofe, muz
+- **Internetsiz ishlaydi:** bir marta ochilgan sayt keyin internetsiz ham ochiladi (onlayn reytingdan tashqari)
 - **Statistika sahifasi:** tezlik o'sishi grafigi, faollik kalendari, ketma-ket kunlar, rekordlar, test turlari bo'yicha jadval, barcha testlardagi xatolar xaritasi, CSV eksport
 - **Kunduzgi / tungi rejim:** tepadagi ☀/☾ tugmasi bilan bir bosishda almashadi
 - **Telefon uchun moslashgan:** ixcham menyu, bosib boshlash, yozishda faqat matn qoladi, sozlamalar va reyting pastdan chiqadigan oynada; telefon ekraniga ilova sifatida qo'shish mumkin
@@ -93,6 +94,7 @@ js/text.js            kirillga o'girish va matn yordamchilari
 js/keyboard.js        klaviatura joylashuvlari
 js/board.js           reyting jadvali (Supabase yoki brauzer)
 js/progress.js        statistika sahifasi hisob-kitoblari
+sw.js                 oflayn rejim (service worker)
 js/config.js          onlayn reyting sozlamalari
 supabase/schema.sql   reyting uchun baza sxemasi
 js/stats.js           WPM, aniqlik va boshqa hisoblar
