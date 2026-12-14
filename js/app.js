@@ -376,7 +376,8 @@
     prepSend({ wpm, raw, acc, cons, sec, reason });
     main.classList.add("fin");
     draw();
-    $("again").focus();
+    window.scrollTo(0, 0);
+    $("again").focus({ preventScroll: true });
   }
   const LANGS = { en: "en", uz: "uz", uzc: "uz-kirill", ru: "ru" };
   function testLabel() {
@@ -641,12 +642,21 @@
 
   /* ---------- kiritish ---------- */
   const dialogOpen = () => !!document.querySelector("dialog[open]");
+  /* telefonda klaviatura faqat foydalanuvchi bosganda ochiladi */
+  const coarse = window.matchMedia && matchMedia("(pointer: coarse)").matches;
+  const BLUR_TEXT = coarse ? "Davom ettirish uchun shu yerga bosing" : "Davom ettirish uchun shu yerni bosing yoki istalgan tugmani bosing";
+  let tapped = false;
   function focusIn() {
     if (dialogOpen()) return;
+    if (coarse && !tapped) {
+      $("blur").textContent = "Yozishni boshlash uchun shu yerga bosing";
+      box.classList.add("blur", "start");
+      return;
+    }
     inp.value = SENT;
     inp.focus({ preventScroll: true });
     try { inp.setSelectionRange(1, 1); } catch (e) { /* */ }
-    box.classList.remove("blur");
+    box.classList.remove("blur", "start");
   }
   inp.addEventListener("input", () => {
     const v = inp.value;
@@ -660,9 +670,9 @@
     if (e.key === "Backspace" && (e.ctrlKey || e.altKey || e.metaKey)) { e.preventDefault(); back(true); }
   });
   inp.addEventListener("blur", () => {
-    setTimeout(() => { if (!done && document.activeElement !== inp) box.classList.add("blur"); }, 80);
+    setTimeout(() => { if (!done && document.activeElement !== inp) { $("blur").textContent = BLUR_TEXT; box.classList.add("blur"); } }, 80);
   });
-  box.addEventListener("click", focusIn);
+  box.addEventListener("click", () => { tapped = true; focusIn(); });
   document.addEventListener("keydown", (e) => {
     if (dialogOpen()) return;
     const tabOk = S.restartKey !== "esc", escOk = S.restartKey !== "tab";
@@ -672,7 +682,7 @@
     tabArm = false;
     if (!done && document.activeElement !== inp && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target.closest && e.target.closest("button,a,input,textarea"))) focusIn();
   });
-  document.addEventListener("mousemove", () => document.body.classList.remove("typing"));
+  document.addEventListener("mousemove", (e) => { if (!coarse || e.movementX || e.movementY) document.body.classList.remove("typing"); });
 
   $("restart").addEventListener("click", (e) => { e.stopPropagation(); reset(); });
   $("again").addEventListener("click", () => reset());
