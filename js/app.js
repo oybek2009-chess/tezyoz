@@ -3,7 +3,7 @@
   "use strict";
 
   const { words: BASE_WORDS, quotes: BASE_QUOTES } = window.TZWords;
-  const St = window.TZStats, Tx = window.TZText;
+  const St = window.TZStats, Tx = window.TZText, Kb = window.TZKeys;
   const $ = (id) => document.getElementById(id);
   const escS = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -44,6 +44,8 @@
     { t: "view", k: "showBar", n: "Jarayon chizig'i", v: ONOFF },
     { t: "view", k: "showWpm", n: "Jonli tezlik", v: ONOFF },
     { t: "view", k: "showAcc", n: "Jonli aniqlik", v: ONOFF },
+    { t: "view", k: "kb", n: "Ekrandagi klaviatura", d: "Keyingi tugma: qaysi tugmani bosish kerakligi ko'rsatiladi. Bosilgan tugma: bosgan tugmangiz yashil yoki qizil yonadi.", v: [["next", "keyingi tugma"], ["press", "bosilgan tugma"], ["both", "ikkalasi"], ["off", "o'chiq"]] },
+    { t: "view", k: "heat", n: "Natijada xatolar xaritasi", d: "Test tugagach qaysi tugmalarda ko'p xato qilganingiz klaviaturada ko'rsatiladi.", v: ONOFF },
     { t: "view", k: "focus", n: "Diqqat rejimi", d: "Yozish paytida menyu va pastki qism yashiriladi.", v: ONOFF },
     { t: "sound", k: "sound", n: "Klaviatura ovozi", v: [["off", "o'chiq"], ["click", "klik"], ["beep", "signal"], ["type", "yozuv mashinasi"], ["pop", "pufak"]] },
     { t: "sound", k: "vol", n: "Ovoz balandligi", v: [[0.3, "past"], [0.6, "o'rta"], [1, "baland"]] },
@@ -53,7 +55,7 @@
     mode: "time", n: 30, lang: "en", punc: false, num: false, quoteLen: "all", shuffle: false,
     difficulty: "normal", stopOnError: "off", confidence: "off", blind: false, minWpm: 0, minAcc: 0, restartKey: "both", caps: true,
     skin: "", font: "JetBrains Mono", size: "m", lines: 3, caret: "line", smooth: true, hl: "letter",
-    showTimer: true, showBar: true, showWpm: true, showAcc: true, focus: true,
+    showTimer: true, showBar: true, showWpm: true, showAcc: true, focus: true, kb: "next", heat: true,
     sound: "off", vol: 0.6, errSound: false
   };
   const SKINS = [
@@ -94,6 +96,7 @@
   const SENT = " ";
   const inp = $("in"), wordsEl = $("words"), box = $("box"), main = $("main"), root = document.documentElement;
   let words = [], typed = [""], wi = 0, started = false, done = false, t0 = 0, timer = 0, run = "time", practice = false;
+  let keyStats = {}, keyEls = new Map(), kbId = "qwerty";
   let okK = 0, badK = 0, secKeys = 0, secErr = 0, hist = [], tabArm = false, caret = null, last = null, failReason = "";
 
   /* ---------- so'z yaratish ---------- */
@@ -174,6 +177,7 @@
     caret.style.left = x + "px";
     caret.style.top = y + "px";
     wordsEl.style.transform = `translateY(${-Math.max(0, el.offsetTop - el.offsetHeight)}px)`;
+    updateKb();
   }
   function setLive() {
     const elapsed = started ? (performance.now() - t0) / 1000 : 0;
@@ -244,7 +248,8 @@
     $("lwpm").textContent = "";
     $("bar").firstElementChild.style.transition = "none";
     wordsEl.style.transform = "";
-    renderAll(); setLive();
+    keyStats = {};
+    renderAll(); renderKb(); setLive();
     requestAnimationFrame(() => { place(); $("bar").firstElementChild.style.transition = ""; });
     focusIn();
   }
@@ -275,6 +280,9 @@
     if (c === " ") {
       if (typed[wi] === "") return;
       const right = typed[wi] === words[wi];
+      // bo'shliq faqat so'z tugamasdan bosilsa xato hisoblanadi (harf xatolari o'z tugmasiga yoziladi)
+      const early = typed[wi].length < words[wi].length;
+      stat(" ", !early); flash(" ", right);
       if (!right && S.stopOnError === "word") { key(false); return; }
       key(right);
       if (!right && S.difficulty === "expert") { wi++; typed[wi] = ""; return finish("Ekspert rejimi: xato so'z yuborildi"); }
@@ -284,7 +292,9 @@
       if (run === "time" && words.length - wi < 40) append(60);
     } else {
       if (typed[wi].length >= words[wi].length + 15) return;
-      const ok = words[wi][typed[wi].length] === c;
+      const exp = words[wi][typed[wi].length];
+      const ok = exp === c;
+      stat(exp === undefined ? " " : exp, ok); flash(c, ok);
       if (!ok && S.stopOnError === "letter") { key(false); return; }
       typed[wi] += c;
       key(ok);
@@ -340,6 +350,7 @@
     if (isPb) store(bk, wpm);
     $("pb").style.display = isPb ? "inline-block" : "none";
 
+    renderHeat();
     const m = St.mistakes(words, typed, wi, 30);
     $("mist-w").hidden = !m.length;
     $("practice").hidden = !m.length;
@@ -379,6 +390,85 @@
     const p = (x) => String(x).padStart(2, "0");
     const fmt = (d) => { const x = new Date(d); return `${p(x.getDate())}.${p(x.getMonth() + 1)} ${p(x.getHours())}:${p(x.getMinutes())}`; };
     $("hist").tBodies[0].innerHTML = h.slice(0, 10).map((r) => `<tr><td>${fmt(r.d)}</td><td>${escS(r.t)}</td><td>${+r.wpm}</td><td>${+r.acc}%</td></tr>`).join("");
+  }
+
+  /* ---------- klaviatura ---------- */
+  function layoutId() {
+    if (S.mode === "custom") return Kb.detect(customText);
+    return S.lang === "ru" ? "ru" : S.lang === "uzc" ? "uzc" : "qwerty";
+  }
+  function kbHTML(id, heat) {
+    const lay = Kb.LAYOUTS[id];
+    const cell = (k, label, c) => {
+      let extra = "", cl = "k" + (c ? " " + c : "");
+      if (heat) {
+        const s = keyStats[k];
+        if (s && s.n) {
+          extra = ` style="--h:${Math.round(Math.min(1, (s.bad / s.n) * 3) * 100)}%" title="${escS(label || "bo'shliq")}: ${s.n} marta, ${s.bad} xato"`;
+          cl += " hm";
+        } else cl += " no";
+      }
+      return `<span class="${cl}" data-k="${escS(k)}"${extra}>${escS(label)}</span>`;
+    };
+    const keys = (row) => [...row].map((ch) => cell(ch, ch)).join("");
+    const r = lay.rows;
+    return [
+      keys(r[0]) + cell("bksp", "⌫", "w2 fn"),
+      cell("tab", "tab", "w15 fn") + keys(r[1]),
+      cell("caps", "caps", "w2 fn") + keys(r[2]) + cell("enter", "enter", "w2 fn"),
+      cell("shift", "shift", "w25 fn") + keys(r[3]) + cell("shift", "shift", "w25 fn"),
+      cell(" ", "", "sp")
+    ].map((x) => `<div class="kr">${x}</div>`).join("");
+  }
+  function renderKb() {
+    kbId = layoutId();
+    const el = $("kb");
+    el.hidden = S.kb === "off";
+    if (el.hidden) return;
+    el.innerHTML = kbHTML(kbId, false);
+    keyEls = new Map();
+    el.querySelectorAll(".k").forEach((k) => { const a = keyEls.get(k.dataset.k) || []; a.push(k); keyEls.set(k.dataset.k, a); });
+  }
+  const keyOn = (k, c, on) => (keyEls.get(k) || []).forEach((e) => e.classList.toggle(c, on));
+  let nextKeys = [];
+  function updateKb() {
+    nextKeys.forEach((k) => keyOn(k, "next", false));
+    nextKeys = [];
+    if (S.kb !== "next" && S.kb !== "both") return;
+    if (done || !words[wi]) return;
+    const cur = typed[wi] || "", w = words[wi];
+    if (!w.startsWith(cur)) nextKeys = ["bksp"];
+    else {
+      const b = Kb.baseKey(cur.length < w.length ? w[cur.length] : " ", kbId);
+      if (b) nextKeys = b.shift ? [b.k, "shift"] : [b.k];
+    }
+    nextKeys.forEach((k) => keyOn(k, "next", true));
+  }
+  function flash(c, ok) {
+    if (S.kb !== "press" && S.kb !== "both") return;
+    const b = Kb.baseKey(c, kbId);
+    if (!b) return;
+    const cls = ok ? "hit" : "miss";
+    keyOn(b.k, cls, true);
+    setTimeout(() => keyOn(b.k, cls, false), 140);
+  }
+  function stat(ch, ok) {
+    const b = Kb.baseKey(ch, kbId);
+    if (!b) return;
+    const s = keyStats[b.k] || (keyStats[b.k] = { n: 0, bad: 0 });
+    s.n++;
+    if (!ok) s.bad++;
+  }
+  function renderHeat() {
+    const show = S.heat && Object.keys(keyStats).length > 0;
+    $("heat-w").hidden = !show;
+    if (!show) return;
+    $("heat").innerHTML = kbHTML(kbId, true);
+    let w = Kb.weakest(keyStats, 5, 2);
+    if (!w.length) w = Kb.weakest(keyStats, 5, 1);
+    $("weak").innerHTML = w.length
+      ? "Eng qiyin tugmalar: " + w.map((x) => `<b>${escS(x.k === " " ? "bo'shliq" : x.k)}</b> ${Math.round(x.rate * 100)}% xato (${x.bad}/${x.n})`).join(" · ")
+      : "Birorta ham xato tugma bosilmadi.";
   }
 
   /* ---------- grafik ---------- */
@@ -433,6 +523,7 @@
     $("lacc").hidden = !S.showAcc;
     $("bar").hidden = !S.showBar;
     if (!S.caps) $("caps").hidden = true;
+    if (!started) renderKb();
     store("tz-cfg", S);
     store("tz-skin", S.skin);
     if (document.fonts && document.fonts.load) document.fonts.load(`16px "${S.font}"`).then(() => { if (!done) place(); }, () => {});

@@ -12,6 +12,8 @@ Hech qanday kutubxona va yig'ish (build) bosqichi yo'q: oddiy HTML, CSS va JavaS
 - **Qo'shimchalar:** tinish belgilari va raqamlar
 - **Natijalar:** WPM, xom tezlik, aniqlik, barqarorlik, belgilar statistikasi, har soniyadagi tezlik grafigi
 - **Xato so'zlar** ro'yxati, **"shu so'zlarni takrorlash"** va **"xato so'zlarni mashq qilish"** tugmalari
+- **Ekrandagi klaviatura:** keyingi bosiladigan tugma (kerak bo'lsa Shift bilan) yonadi, bosilgan tugma yashil yoki qizil bo'ladi; QWERTY, ЙЦУКЕН va o'zbek kirill joylashuvlari
+- **Xatolar xaritasi:** natijada qaysi tugmalarda ko'p xato qilganingiz klaviaturada rang bilan ko'rsatiladi va eng qiyin 5 ta tugma sanaladi
 - **Rekordlar** va **so'nggi natijalar tarixi** (brauzerda saqlanadi)
 - **10 ta rang mavzusi:** tizim bo'yicha, kun, tun, qum, dengiz, olcha, o'rmon, siyoh, kofe, muz
 - Telefon va planshetda ham ishlaydi
@@ -21,7 +23,7 @@ Hech qanday kutubxona va yig'ish (build) bosqichi yo'q: oddiy HTML, CSS va JavaS
 | Bo'lim | Opsiyalar |
 |---|---|
 | Test | qiyinlik (oddiy, ekspert, usta), xatoda to'xtash (harfda, so'zda), ishonch rejimi, ko'r rejim, minimal tezlik va aniqlik, qayta boshlash tugmasi, Caps Lock ogohlantirishi |
-| Ko'rinish | rang mavzusi, 7 ta shrift, matn o'lchami, ko'rinadigan qatorlar soni, kursor shakli (chiziq, blok, tagchiziq, yo'q), silliq kursor, xatoni harf yoki so'z bo'yicha belgilash, taymer, jarayon chizig'i, jonli tezlik va aniqlik, diqqat rejimi |
+| Ko'rinish | rang mavzusi, 7 ta shrift, matn o'lchami, ko'rinadigan qatorlar soni, kursor shakli (chiziq, blok, tagchiziq, yo'q), silliq kursor, xatoni harf yoki so'z bo'yicha belgilash, ekrandagi klaviatura (keyingi tugma, bosilgan tugma, ikkalasi, o'chiq), xatolar xaritasi, taymer, jarayon chizig'i, jonli tezlik va aniqlik, diqqat rejimi |
 | Ovoz | klaviatura ovozi (klik, signal, yozuv mashinasi, pufak), ovoz balandligi, xato ovozi |
 | Ma'lumotlar | sozlamalarni nusxalash va import qilish, standart holatga qaytarish, natija va rekordlarni o'chirish |
 
@@ -62,6 +64,7 @@ index.html            sahifa
 css/style.css         uslublar va rang mavzulari
 js/words.js           so'zlar va maqollar
 js/text.js            kirillga o'girish va matn yordamchilari
+js/keyboard.js        klaviatura joylashuvlari
 js/stats.js           WPM, aniqlik va boshqa hisoblar
 js/app.js             test mantig'i va interfeys
 tests/                unit testlar
