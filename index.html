@@ -20,7 +20,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1.5.0">
+<link rel="stylesheet" href="css/style.css?v=1.6.0">
 <script>try{var s=localStorage.getItem("tz-skin");if(s)document.documentElement.dataset.skin=JSON.parse(s)}catch(e){}</script>
 </head>
 <body>
@@ -29,6 +29,7 @@
   <div class="hr">
     <div class="best" id="best">Rekord: <strong>—</strong></div>
     <button type="button" class="ic sm" id="theme" aria-label="Tungi rejimga o'tish"></button>
+    <button type="button" class="ic sm" id="open-st" aria-label="Statistika"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M4 20V11M10 20V4M16 20v-7M22 20H2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span class="t"> statistika</span></button>
     <button type="button" class="ic sm" id="open-lb" aria-haspopup="dialog" aria-label="Reyting">★<span class="t"> reyting</span></button>
     <button type="button" class="ic sm" id="open-set" aria-haspopup="dialog" aria-label="Sozlamalar">⚙<span class="t"> sozlamalar</span></button>
   </div>
@@ -56,6 +57,53 @@
     </div>
   </nav>
 </header>
+
+<section id="stats-pg" hidden aria-labelledby="st-h">
+  <div class="st-top">
+    <button type="button" class="ic sm" id="st-back">← testga qaytish</button>
+    <h1 id="st-h">Statistika</h1>
+  </div>
+  <div class="st-fil">
+    <div class="seg" id="st-lang" role="group" aria-label="Til"></div>
+    <div class="seg" id="st-mode" role="group" aria-label="Rejim"></div>
+  </div>
+  <p id="st-empty" class="note">Hali natija yo'q. Bir nechta test yozing, statistikangiz shu yerda paydo bo'ladi.</p>
+  <div id="st-body">
+    <div id="st-cards" class="st-cards"></div>
+    <p id="st-none" class="note" hidden>Bu tanlov bo'yicha natija yo'q.</p>
+    <div id="st-chart-w">
+      <h2>Tezlik o'sishi</h2>
+      <svg id="st-chart" role="img" aria-label="Har bir testdagi tezlik va oxirgi 10 ta test o'rtachasi"></svg>
+      <div class="lg"><span style="--c:var(--mute)">har bir test</span><span style="--c:var(--acc)">oxirgi 10 ta o'rtachasi</span></div>
+    </div>
+    <h2>Faollik</h2>
+    <div id="st-cal" class="cal" role="img" aria-label="Oxirgi 26 haftadagi kunlik testlar soni"></div>
+    <div class="cal-f"><span id="st-days"></span><span class="cal-k">kam <i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i> ko'p</span></div>
+    <div class="st-two">
+      <div id="st-pb-w">
+        <h2>Rekordlar</h2>
+        <div class="scroll"><table id="st-pb"><thead><tr><th>test</th><th>wpm</th></tr></thead><tbody></tbody></table></div>
+      </div>
+      <div id="st-gr-w">
+        <h2>Test turlari bo'yicha</h2>
+        <div class="scroll"><table id="st-gr" class="num"><thead><tr><th>test</th><th>soni</th><th>o'rtacha</th><th>eng yaxshi</th><th>aniqlik</th></tr></thead><tbody></tbody></table></div>
+      </div>
+    </div>
+    <div id="st-kb-w">
+      <h2>Barcha testlardagi xatolar xaritasi</h2>
+      <div id="st-kb" class="kbd heat" role="img" aria-label="Barcha testlarda qaysi tugmalarda ko'p xato qilingani"></div>
+      <p id="st-weak"></p>
+    </div>
+    <div id="st-all-w">
+      <h2>Barcha natijalar</h2>
+      <div class="scroll"><table id="st-all"><thead><tr><th>sana</th><th>test</th><th>wpm</th><th>aniqlik</th><th>vaqt</th></tr></thead><tbody></tbody></table></div>
+      <div class="row">
+        <button type="button" class="ic" id="st-more">yana ko'rsatish</button>
+        <button type="button" class="ic" id="st-csv">CSV faylga yuklab olish</button>
+      </div>
+    </div>
+  </div>
+</section>
 
 <main id="main">
   <section id="test" aria-label="Yozish testi">
@@ -183,12 +231,13 @@
   </form>
 </dialog>
 
-<script src="js/words.js?v=1.5.0"></script>
-<script src="js/text.js?v=1.5.0"></script>
-<script src="js/stats.js?v=1.5.0"></script>
-<script src="js/keyboard.js?v=1.5.0"></script>
-<script src="js/config.js?v=1.5.0"></script>
-<script src="js/board.js?v=1.5.0"></script>
-<script src="js/app.js?v=1.5.0"></script>
+<script src="js/words.js?v=1.6.0"></script>
+<script src="js/text.js?v=1.6.0"></script>
+<script src="js/stats.js?v=1.6.0"></script>
+<script src="js/keyboard.js?v=1.6.0"></script>
+<script src="js/config.js?v=1.6.0"></script>
+<script src="js/board.js?v=1.6.0"></script>
+<script src="js/progress.js?v=1.6.0"></script>
+<script src="js/app.js?v=1.6.0"></script>
 </body>
 </html>

@@ -3,7 +3,7 @@
   "use strict";
 
   const { words: BASE_WORDS, quotes: BASE_QUOTES } = window.TZWords;
-  const St = window.TZStats, Tx = window.TZText, Kb = window.TZKeys;
+  const St = window.TZStats, Tx = window.TZText, Kb = window.TZKeys, Pg = window.TZProgress;
   const $ = (id) => document.getElementById(id);
   const escS = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -409,8 +409,14 @@
 
     if (!reason) {
       const h = store("tz-hist") || [];
-      h.unshift({ d: Date.now(), t: label, wpm, acc });
-      store("tz-hist", h.slice(0, 50));
+      h.unshift({ d: Date.now(), t: label, wpm, acc, raw, cons, sec: Math.round(sec * 10) / 10, mode: practice ? "practice" : S.mode, n: S.mode === "quote" || S.mode === "custom" ? 0 : S.n, lang: S.mode === "custom" ? "" : S.lang });
+      store("tz-hist", h.slice(0, 500));
+    }
+    /* barcha testlar bo'yicha tugmalar statistikasi */
+    if (Object.keys(keyStats).length) {
+      const all = store("tz-keys") || {}, lay = all[kbId] || (all[kbId] = {});
+      for (const [k, s] of Object.entries(keyStats)) { const t = lay[k] || (lay[k] = { n: 0, bad: 0 }); t.n += s.n; t.bad += s.bad; }
+      store("tz-keys", all);
     }
     renderHist();
 
@@ -550,12 +556,12 @@
     if (S.mode === "custom") return Kb.detect(customText);
     return S.lang === "ru" ? "ru" : S.lang === "uzc" ? "uzc" : "qwerty";
   }
-  function kbHTML(id, heat) {
-    const lay = Kb.LAYOUTS[id];
+  function kbHTML(id, heat, src) {
+    const lay = Kb.LAYOUTS[id], data = src || keyStats;
     const cell = (k, label, c) => {
       let extra = "", cl = "k" + (c ? " " + c : "");
       if (heat) {
-        const s = keyStats[k];
+        const s = data[k];
         if (s && s.n) {
           extra = ` style="--h:${Math.round(Math.min(1, (s.bad / s.n) * 3) * 100)}%" title="${escS(label || "bo'shliq")}: ${s.n} marta, ${s.bad} xato"`;
           cl += " hm";
@@ -691,7 +697,7 @@
   const BLUR_TEXT = coarse ? "Davom ettirish uchun shu yerga bosing" : "Davom ettirish uchun shu yerni bosing yoki istalgan tugmani bosing";
   let tapped = false;
   function focusIn() {
-    if (dialogOpen()) return;
+    if (dialogOpen() || statsOpen()) return;
     if (coarse && !tapped) {
       $("blur").textContent = "Yozishni boshlash uchun shu yerga bosing";
       box.classList.add("blur", "start");
@@ -719,6 +725,7 @@
   box.addEventListener("click", () => { tapped = true; focusIn(); });
   document.addEventListener("keydown", (e) => {
     if (dialogOpen()) return;
+    if (statsOpen()) { if (e.key === "Escape") { e.preventDefault(); closeStats(true); } return; }
     const tabOk = S.restartKey !== "esc", escOk = S.restartKey !== "tab";
     if (e.key === "Tab" && tabOk) { e.preventDefault(); tabArm = true; $(done ? "again" : "restart").focus(); return; }
     if (e.key === "Escape" && escOk) { e.preventDefault(); reset(); return; }
@@ -910,9 +917,10 @@
     if (b.id === "rst") { Object.assign(S, D); apply(); renderSettings(); return; }
     if (b.id === "wipe") {
       if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "aniqmi? yana bosing"; return; }
-      try { Object.keys(localStorage).filter((k) => k.startsWith("tz-best-") || k === "tz-hist").forEach((k) => localStorage.removeItem(k)); } catch (er) { /* */ }
+      try { Object.keys(localStorage).filter((k) => k.startsWith("tz-best-") || k === "tz-hist" || k === "tz-keys").forEach((k) => localStorage.removeItem(k)); } catch (er) { /* */ }
       b.textContent = "o'chirildi ✓"; delete b.dataset.sure;
       renderHist(); showBest();
+      if (statsOpen()) renderStats();
     }
   });
   $("set").addEventListener("change", (e) => {
@@ -924,10 +932,158 @@
     apply();
   });
 
+  /* ---------- statistika sahifasi ---------- */
+  const SF = { lang: "all", mode: "all" };
+  let statsShown = 20;
+  const statsOpen = () => document.body.classList.contains("st-open");
+  const fmtDur = (s) => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? `${h} soat ${m} daq` : m >= 10 ? `${m} daq` : m ? `${m} daq ${s % 60} s` : `${s} s`; };
+  const pad2 = (x) => String(x).padStart(2, "0");
+  const fmtDate = (d) => { const x = new Date(d); return `${pad2(x.getDate())}.${pad2(x.getMonth() + 1)}.${x.getFullYear()} ${pad2(x.getHours())}:${pad2(x.getMinutes())}`; };
+  const OYLAR = ["yan", "fev", "mar", "apr", "may", "iyun", "iyul", "avg", "sen", "okt", "noy", "dek"];
+
+  function openStats(push) {
+    if (!done && started) reset();
+    document.body.classList.add("st-open");
+    document.body.classList.remove("typing");
+    $("stats-pg").hidden = false;
+    statsShown = 20;
+    renderStats();
+    window.scrollTo(0, 0);
+    if (push && location.hash !== "#statistika") history.pushState(null, "", "#statistika");
+    $("st-back").focus({ preventScroll: true });
+  }
+  function closeStats(push) {
+    if (!statsOpen()) return;
+    document.body.classList.remove("st-open");
+    $("stats-pg").hidden = true;
+    if (push && location.hash === "#statistika") history.pushState(null, "", location.pathname + location.search);
+    renderNav(); reset();
+  }
+  function segHTML(key, items) {
+    return items.map(([v, n]) => `<button type="button" data-sf="${key}" data-v="${v}" class="${SF[key] === v ? "on" : ""}" aria-pressed="${SF[key] === v}">${n}</button>`).join("");
+  }
+  function progressSVG(list) {
+    const el = $("st-chart"), W = el.clientWidth || 600, H = el.clientHeight || 220, p = { l: 40, r: 10, t: 14, b: 24 };
+    const d = list.slice().reverse(); // eskidan yangiga
+    if (!d.length) { el.innerHTML = ""; return; }
+    const ma = Pg.movingAvg(d.map((r) => r.wpm), 10);
+    const top = Math.ceil(Math.max(20, ...d.map((r) => r.wpm)) / 20) * 20;
+    const X = (i) => p.l + (d.length < 2 ? (W - p.l - p.r) / 2 : (i * (W - p.l - p.r)) / (d.length - 1));
+    const Y = (v) => p.t + (1 - v / top) * (H - p.t - p.b);
+    let g = "";
+    for (let k = 0; k <= 4; k++) { const v = (top * k) / 4, y = Y(v); g += `<line x1="${p.l}" x2="${W - p.r}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${p.l - 8}" y="${y + 4}" text-anchor="end">${v}</text>`; }
+    const step = Math.max(1, Math.ceil(d.length / 7));
+    d.forEach((r, i) => { if (i % step === 0 || i === d.length - 1) g += `<text x="${X(i)}" y="${H - 6}" text-anchor="middle">${i + 1}</text>`; });
+    const rr = d.length > 120 ? 1.6 : 3;
+    d.forEach((r, i) => { g += `<circle cx="${X(i).toFixed(1)}" cy="${Y(r.wpm).toFixed(1)}" r="${rr}" fill="var(--mute)" opacity=".55"><title>${escS(r.t)}: ${r.wpm} wpm</title></circle>`; });
+    if (d.length > 1) g += `<path d="${ma.map((v, i) => (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(v).toFixed(1)).join("")}" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`;
+    el.innerHTML = g;
+  }
+  function calendarHTML(all) {
+    const counts = Pg.daily(all), WEEKS = 26;
+    const today = new Date(); today.setHours(12, 0, 0, 0);
+    const dow = (today.getDay() + 6) % 7; // dushanba = 0
+    const start = new Date(today); start.setDate(start.getDate() - dow - (WEEKS - 1) * 7);
+    const max = Math.max(1, ...Object.values(counts));
+    let cells = "", months = "", lastM = -1;
+    for (let w = 0; w < WEEKS; w++) {
+      const first = new Date(start); first.setDate(first.getDate() + w * 7);
+      if (first.getMonth() !== lastM) { months += `<span style="grid-column:${w + 1}">${OYLAR[first.getMonth()]}</span>`; lastM = first.getMonth(); }
+      for (let i = 0; i < 7; i++) {
+        const x = new Date(start); x.setDate(x.getDate() + w * 7 + i);
+        if (x > today) { cells += `<i class="fut" style="grid-column:${w + 1};grid-row:${i + 1}"></i>`; continue; }
+        const c = counts[Pg.dayKey(x.getTime())] || 0, lv = c ? Math.min(4, Math.ceil((c / max) * 4)) : 0;
+        cells += `<i class="l${lv}" style="grid-column:${w + 1};grid-row:${i + 1}" title="${pad2(x.getDate())}.${pad2(x.getMonth() + 1)}: ${c} ta test"></i>`;
+      }
+    }
+    return `<div class="cal-m">${months}</div><div class="cal-g">${cells}</div>`;
+  }
+  function renderStats() {
+    const all = Pg.normalize(store("tz-hist") || []);
+    const list = Pg.filter(all, SF);
+    $("st-lang").innerHTML = segHTML("lang", [["all", "hamma tillar"], ["en", "English"], ["uz", "O'zbekcha"], ["uzc", "Ўзбекча"], ["ru", "Русский"]]);
+    $("st-mode").innerHTML = segHTML("mode", [["all", "hamma rejimlar"], ["time", "vaqt"], ["words", "so'zlar"], ["quote", "maqol"], ["custom", "o'z matni"], ["practice", "mashq"]]);
+    $("st-empty").hidden = all.length > 0;
+    $("st-body").hidden = all.length === 0;
+    $("st-lang").parentElement.hidden = all.length === 0;
+    if (!all.length) return;
+
+    const s = Pg.summary(list), k = Pg.streak(all);
+    const trend = s.prev10 !== null && list.length >= 13 ? Math.round(s.last10 - s.prev10) : null;
+    const tr = trend === null ? "" : `<em class="${trend >= 0 ? "up" : "down"}">${trend >= 0 ? "▲" : "▼"} ${Math.abs(trend)}</em>`;
+    $("st-cards").innerHTML = [
+      ["testlar", s.count],
+      ["yozilgan vaqt", fmtDur(s.seconds)],
+      ["eng yuqori tezlik", s.best + " <small>wpm</small>"],
+      ["o'rtacha tezlik", Math.round(s.avg) + " <small>wpm</small>"],
+      ["oxirgi 10 ta", Math.round(s.last10) + " <small>wpm</small>" + tr],
+      ["o'rtacha aniqlik", Math.round(s.acc) + "%"],
+      ["ketma-ket kunlar", k.current + " <small>kun</small>"],
+      ["eng uzun seriya", k.longest + " <small>kun</small>"]
+    ].map(([n, v]) => `<div><span>${n}</span><strong>${v}</strong></div>`).join("");
+
+    $("st-chart-w").hidden = list.length === 0;
+    $("st-none").hidden = list.length > 0;
+    requestAnimationFrame(() => progressSVG(list.slice(0, 300)));
+    $("st-cal").innerHTML = calendarHTML(all);
+    $("st-days").textContent = `Jami ${k.days} kun mashq qilingan.`;
+
+    const bests = [];
+    try {
+      for (const key of Object.keys(localStorage)) {
+        if (!key.startsWith("tz-best-")) continue;
+        const b = Pg.bestLabel(key), v = store(key);
+        if (!b || !(v > 0)) continue;
+        if (SF.lang !== "all" && b.lang !== SF.lang) continue;
+        if (SF.mode !== "all" && b.mode !== SF.mode) continue;
+        bests.push({ label: b.label, wpm: v });
+      }
+    } catch (e) { /* */ }
+    bests.sort((a, b) => b.wpm - a.wpm);
+    $("st-pb-w").hidden = !bests.length;
+    $("st-pb").tBodies[0].innerHTML = bests.map((b) => `<tr><td>${escS(b.label)}</td><td>${b.wpm}</td></tr>`).join("");
+
+    const gr = Pg.groups(list);
+    $("st-gr-w").hidden = !gr.length;
+    $("st-gr").tBodies[0].innerHTML = gr.slice(0, 12).map((g) => `<tr><td>${escS(g.t)}</td><td>${g.n}</td><td>${Math.round(g.avg)}</td><td>${g.best}</td><td>${Math.round(g.acc)}%</td></tr>`).join("");
+
+    const keys = store("tz-keys") || {};
+    const lid = SF.lang === "ru" ? "ru" : SF.lang === "uzc" ? "uzc" : SF.lang === "all" ? Object.keys(keys).sort((a, b) => Object.keys(keys[b]).length - Object.keys(keys[a]).length)[0] || "qwerty" : "qwerty";
+    const ks = keys[lid] || {};
+    $("st-kb-w").hidden = !Object.keys(ks).length;
+    if (Object.keys(ks).length) {
+      $("st-kb").innerHTML = kbHTML(lid, true, ks);
+      const w = Kb.weakest(ks, 6, 10);
+      $("st-weak").innerHTML = w.length ? "Eng ko'p xato qilinadigan tugmalar: " + w.map((x) => `<b>${escS(x.k === " " ? "bo'shliq" : x.k)}</b> ${(x.rate * 100).toFixed(1)}%`).join(" · ") : "Hali yetarli ma'lumot yo'q: har bir tugma kamida 10 marta bosilishi kerak.";
+    }
+
+    $("st-all").tBodies[0].innerHTML = list.slice(0, statsShown).map((r) => `<tr><td>${fmtDate(r.d)}</td><td>${escS(r.t)}</td><td>${r.wpm}</td><td>${r.acc}%</td><td>${r.sec ? Math.round(r.sec) + "s" : "—"}</td></tr>`).join("");
+    $("st-more").hidden = list.length <= statsShown;
+    $("st-all-w").hidden = !list.length;
+  }
+  $("open-st").addEventListener("click", () => openStats(true));
+  $("st-back").addEventListener("click", () => closeStats(true));
+  $("stats-pg").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    if (b.dataset.sf) { SF[b.dataset.sf] = b.dataset.v; statsShown = 20; renderStats(); return; }
+    if (b.id === "st-more") { statsShown += 30; renderStats(); }
+    if (b.id === "st-csv") {
+      const blob = new Blob(["\ufeff" + Pg.toCSV(Pg.filter(Pg.normalize(store("tz-hist") || []), SF))], { type: "text/csv;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = "tezyoz-natijalar.csv";
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }
+  });
+  window.addEventListener("popstate", () => { if (location.hash === "#statistika") openStats(false); else closeStats(false); });
+  new ResizeObserver(() => { if (statsOpen()) progressSVG(Pg.filter(Pg.normalize(store("tz-hist") || []), SF).slice(0, 300)); }).observe($("st-chart"));
+
   /* ---------- ishga tushirish ---------- */
   apply();
   renderNav();
   renderHist();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (!started) place(); });
   reset();
+  if (location.hash === "#statistika") openStats(false);
 })();
